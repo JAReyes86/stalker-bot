@@ -1,0 +1,77 @@
+{
+  "weapons": {
+    "makarov_pm": {
+      "name": "Makarov PM",
+      "caliber": "9x18",
+      "bonus_damage": "1d4",
+      "pen_mod": 0,
+      "description": "Reliable Soviet sidearm. Common among Loners and Bandits."
+    },
+    "ak74": {
+      "name": "AK-74",
+      "caliber": "5.45x39",
+      "bonus_damage": "1d6",
+      "pen_mod": 0,
+      "description": "The Zone's workhorse assault rifle."
+    }
+  },
+  "ammo": {
+    "9x18_fmj": {
+      "name": "9x18mm FMJ", "caliber": "9x18", "type": "FMJ",
+      "pen": 12, "damage": "14", "pen_mod": 0, "dmg_mult": 1.0,
+      "description": "Cheap baseline pistol round."
+    },
+    "9x18_hp": {
+      "name": "9x18mm HP", "caliber": "9x18", "type": "HP",
+      "pen": 12, "damage": "14", "pen_mod": -15, "dmg_mult": 1.35, "hp_doubling": true,
+      "description": "Hollow point. Brutal on flesh, nearly useless against armor."
+    },
+    "545_fmj": {
+      "name": "5.45x39mm FMJ", "caliber": "5.45x39", "type": "FMJ",
+      "pen": 32, "damage": "30", "pen_mod": 0, "dmg_mult": 1.0,
+      "description": "Baseline intermediate rifle round."
+    },
+    "545_ap": {
+      "name": "5.45x39mm AP", "caliber": "5.45x39", "type": "AP",
+      "pen": 32, "damage": "30", "pen_mod": 16, "dmg_mult": 0.85,
+      "description": "Steel-core armor piercer. Increases weapon wear."
+    },
+    "545_hp": {
+      "name": "5.45x39mm HP", "caliber": "5.45x39", "type": "HP",
+      "pen": 32, "damage": "30", "pen_mod": -15, "dmg_mult": 1.35, "hp_doubling": true,
+      "description": "Hollow point. Devastating against mutants and the unarmored."
+    }
+  },
+  "armor": {
+    "bandit_jacket": {
+      "name": "Bandit Jacket", "tier": "Tier 2: Light / Recon",
+      "br": 15, "max_durability": 20, "slots": 2,
+      "description": "Patched-up leather and canvas with sewn-in padding."
+    },
+    "sunrise_suit": {
+      "name": "Sunrise Suit", "tier": "Tier 2: Light / Recon",
+      "br": 20, "max_durability": 20, "slots": 2,
+      "description": "Standard Loner stalker outfit."
+    },
+    "berill_5m": {
+      "name": "Berill-5M", "tier": "Tier 3: Medium / Assault",
+      "br": 40, "max_durability": 35, "slots": 3,
+      "description": "Medium assault suit used by mercenaries and veterans."
+    }
+  },
+  "plates": {
+    "steel_plate": {
+      "name": "Steel Plate", "br": 15, "partial_durability_reduction": 1,
+      "description": "+15 BR. Takes 1 less durability from Partial Penetrations."
+    },
+    "ceramic_plate": {
+      "name": "Ceramic Plate", "br": 25, "durability_multiplier": 2,
+      "no_effect_durability_loss": 1, "shatters_at_zero": true,
+      "description": "+25 BR. Double durability loss; shatters at 0 Durability."
+    },
+    "kevlar_liner": {
+      "name": "Kevlar / Aramid Liner", "br": 8, "liner": true, "partial_damage_pct": 25,
+      "description": "+8 BR. Partial Penetration damage drops from 50% to 25%."
+    }
+  }
+}
