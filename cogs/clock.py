@@ -19,6 +19,7 @@ from typing import Any
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
+import pda
 
 log = logging.getLogger(__name__)
 
@@ -125,17 +126,17 @@ class ClockCog(commands.Cog):
     # -- dispatch --------------------------------------------------------
     def build_embed(self, header: str = "PDA // ZONE DISPATCH") -> discord.Embed:
         s = self.state
-        embed = discord.Embed(
-            title=f"📟 {header}",
+        return pda.embed(
+            header.removeprefix("PDA // "),
             description=(
                 f"**Zone time:** `{s['hour']:02d}:{s['minute']:02d}`\n"
                 f"**Day:** `{s['day']}`\n\n"
                 f"*{time_phase(s['hour'])}*\n> {random.choice(FLAVOR)}"
             ),
-            colour=discord.Colour.from_rgb(76, 95, 58),
         )
-        embed.set_footer(text="S.T.A.L.K.E.R. network • stay frosty")
-        return embed
+
+    async def cog_app_command_error(self, interaction, error):
+        await pda.command_error(interaction, error)
 
     async def post_dispatch(self, header: str = "PDA // ZONE DISPATCH") -> bool:
         """Post to the newsfeed channel. Returns True on success."""
@@ -187,7 +188,8 @@ class ClockCog(commands.Cog):
         async with self.lock:
             self.state["channel_id"] = channel.id
             save_state(self.state)
-        await interaction.response.send_message(f"PDA newsfeed set to {channel.mention}.", ephemeral=True)
+        await pda.send(interaction, pda.embed("ZONE DISPATCH", pda.line("Newsfeed", channel.name),
+                                            status="PDA newsfeed channel configured."))
 
     @app_commands.command(name="settime", description="GM: set the Zone clock.")
     @app_commands.describe(day="Day number", hour="Hour (0-23)", minute="Minute (0-59)",
@@ -202,8 +204,8 @@ class ClockCog(commands.Cog):
         async with self.lock:
             self.state.update(day=day, hour=hour, minute=minute)
             save_state(self.state)
-        await interaction.response.send_message(
-            f"Zone clock set to Day {day}, {hour:02d}:{minute:02d}.", ephemeral=True)
+        await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Zone time", f"{hour:02d}:{minute:02d}") +
+                       "\n" + pda.line("Day", day), status="Zone clock set."))
         if post:
             await self.post_dispatch("PDA // TIME CORRECTION")
 
@@ -217,8 +219,9 @@ class ClockCog(commands.Cog):
             advance(self.state, hours)
             save_state(self.state)
         s = self.state
-        await interaction.response.send_message(
-            f"Advanced {hours}h. Now Day {s['day']}, {s['hour']:02d}:{s['minute']:02d}.", ephemeral=True)
+        await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Zone time", f"{s['hour']:02d}:{s['minute']:02d}") +
+                       "\n" + pda.line("Day", s['day']) + "\n" + pda.line("Hours advanced", hours),
+                       status="Zone clock advanced."))
         if post:
             await self.post_dispatch()
 
@@ -229,8 +232,8 @@ class ClockCog(commands.Cog):
         async with self.lock:
             self.state["paused"] = not self.state["paused"]
             save_state(self.state)
-        await interaction.response.send_message(
-            "Zone clock **paused**." if self.state["paused"] else "Zone clock **resumed**.", ephemeral=True)
+        await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Clock", "PAUSED" if self.state["paused"] else "RUNNING"),
+                                            status="Automatic clock status updated."))
 
 
 async def setup(bot: commands.Bot) -> None:

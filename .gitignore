@@ -1,0 +1,43 @@
+# Local reference material
+/STALKER RP FILES/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Runtime campaign state and database files
+/data/state.json
+/data/.state-*.tmp
+*.sqlite3
+*.sqlite3-*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+
+# Test, coverage, and packaging output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+build/
+dist/
+*.egg-info/
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

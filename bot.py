@@ -9,7 +9,7 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 
-EXTENSIONS = ("cogs.clock", "cogs.combat")
+EXTENSIONS = ("cogs.settings", "cogs.clock", "cogs.combat", "cogs.loot")
 
 log = logging.getLogger("stalker-bot")
 

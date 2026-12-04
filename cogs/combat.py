@@ -15,18 +15,13 @@ from discord import app_commands
 from discord.ext import commands
 
 import combat as engine  # top-level combat.py (pure math)
+import pda
 
 ITEMS_PATH = Path(__file__).resolve().parent.parent / "data" / "items.json"
 CATEGORIES = ("weapons", "ammo", "armor", "plates")
 
 COVER_CHOICES = [app_commands.Choice(name=k.title(), value=k) for k in engine.COVER_MODS]
 RANGE_CHOICES = [app_commands.Choice(name=k.replace("_", " ").title(), value=k) for k in engine.RANGE_MODS]
-
-OUTCOME_COLOURS = {
-    "miss": 0x6B6B6B, "none": 0x3E7CB1, "deflect": 0x7AA33C,
-    "partial": 0xE0A526, "full": 0xC0392B,
-}
-
 
 def load_items() -> dict[str, dict[str, Any]]:
     data = json.loads(ITEMS_PATH.read_text(encoding="utf-8"))
@@ -52,8 +47,8 @@ def _signed(n: int) -> str:
 def build_attack_embed(r: engine.AttackResult, weapon: Mapping, ammo: Mapping, armor: Mapping,
                        plates: list[Mapping]) -> discord.Embed:
     target = armor["name"] + (" + " + ", ".join(p["name"] for p in plates) if plates else "")
-    e = discord.Embed(title=f"{weapon['name']} ({ammo['name']}) → {target}",
-                      colour=OUTCOME_COLOURS.get(r.outcome, 0x888888))
+    e = pda.embed("COMBAT", pda.line("Weapon", weapon['name']) + "\n" + pda.line("Ammo", ammo['name']) +
+                  "\n" + pda.line("Target", target), status=r.outcome_label)
 
     mods = [f"aim {_signed(r.aim_bonus)}"] if r.aim_bonus else []
     if r.cover_mod:
@@ -62,43 +57,43 @@ def build_attack_embed(r: engine.AttackResult, weapon: Mapping, ammo: Mapping, a
         mods.append(f"range {_signed(r.range_acc_mod)}")
     e.add_field(
         name="🎲 Accuracy",
-        value=f"d20 = **{r.natural_roll}**" + (f" ({', '.join(mods)}) → **{r.modified_roll}**" if mods else "")
-              + f"\n**{engine.HIT_LABELS[r.hit_type]}**",
+        value=f"d20 = `{r.natural_roll}`" + (f" ({', '.join(mods)}) → `{r.modified_roll}`" if mods else "")
+              + f"\n{pda.value(engine.HIT_LABELS[r.hit_type])}",
         inline=False)
 
     if r.hit_type == "miss":
-        e.description = "No damage. No armor wear."
+        e.description += "\n> No damage. No armor wear."
         return e
 
     dmg = f"Ammo: `{r.base_damage_detail}`"
     if r.ammo_dmg_mult != 1.0:
-        dmg += f" ×{r.ammo_dmg_mult:g} = **{r.base_damage_after_mult}**"
-    dmg += f"\nBonus: `{r.bonus_damage_detail}`" + (f" = **{r.bonus_damage_roll}**" if r.hit_type != "graze" else "")
+        dmg += f" ×{r.ammo_dmg_mult:g} = `{r.base_damage_after_mult}`"
+    dmg += f"\nBonus: `{r.bonus_damage_detail}`" + (f" = `{r.bonus_damage_roll}`" if r.hit_type != "graze" else "")
     if r.damage_multiplier > 1:
         dmg += f"\nHeadshot ×{r.damage_multiplier}"
-    dmg += f"\nRaw damage: **{r.raw_damage}**"
+    dmg += f"\nRaw damage: `{r.raw_damage}`"
     e.add_field(name="💥 Damage Roll", value=dmg, inline=True)
 
     pen = "\n".join(f"{label}: `{_signed(v)}`" if i else f"{label}: `{v}`"
                     for i, (label, v) in enumerate(r.pen_breakdown))
     e.add_field(name="🛡️ PEN vs BR", value=(
-        f"{pen}\n**Effective PEN: {r.effective_pen}**\n\n"
+        f"{pen}\n**Effective PEN:** `{r.effective_pen}`\n\n"
         f"BR: {r.suit_br} + plates {r.plate_br} = {r.total_base_br}\n"
         f"Durability {r.durability_before}/{r.max_durability} → ×{r.br_multiplier_pct}%\n"
-        f"**Effective BR: {r.effective_br}**"), inline=True)
+        f"**Effective BR:** `{r.effective_br}`"), inline=True)
 
     e.add_field(name="📐 Result", value=(
-        f"Delta: {r.effective_pen} − {r.effective_br} = **{r.delta}**\n"
-        f"**{r.outcome_label}** ({r.damage_pct}% damage)\n"
-        f"Target takes **{r.damage_dealt}** damage"
+        f"Delta: `{r.effective_pen} − {r.effective_br} = {r.delta}`\n"
+        f"{pda.value(r.outcome_label)} (`{r.damage_pct}%` damage)\n"
+        f"Target takes `{r.damage_dealt}` damage"
         + (" (blunt)" if r.outcome == "deflect" else "")), inline=False)
 
-    cond = f"Durability: {r.durability_before} → **{r.durability_after}** / {r.max_durability} (−{r.durability_loss})"
+    cond = f"Durability: `{r.durability_before} → {r.durability_after} / {r.max_durability}` (−{r.durability_loss})"
     if r.effective_br_after != r.effective_br:
         cond += f"\nEffective BR drops: {r.effective_br} → **{r.effective_br_after}**"
     e.add_field(name="🔧 Armor Condition", value=cond, inline=False)
     if r.notes:
-        e.set_footer(text=" • ".join(r.notes)[:2048])
+        e.add_field(name="Status", value="\n".join("> " + pda.text(note) for note in r.notes)[:1024], inline=False)
     return e
 
 
@@ -106,6 +101,9 @@ class CombatCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self.items = load_items()
+
+    async def cog_app_command_error(self, interaction, error):
+        await pda.command_error(interaction, error)
 
     # -- /attack -------------------------------------------------------------
     @app_commands.command(name="attack", description="Resolve a shot: accuracy, penetration, damage, armor wear.")
@@ -121,23 +119,23 @@ class CombatCog(commands.Cog):
                      cover: str = "none", distance: str = "close",
                      aim: app_commands.Range[int, 0, 5] = 0,
                      durability: Optional[app_commands.Range[int, 0, 500]] = None,
-                     plate: Optional[str] = None, liner: bool = False) -> None:
+                     plate: Optional[str] = None, liner: bool = False, public: Optional[bool] = None) -> None:
         w = self.items["weapons"].get(weapon)
         a = self.items["ammo"].get(ammo)
         s = self.items["armor"].get(armor)
         if not (w and a and s):
-            await interaction.response.send_message(
-                "Unknown weapon, ammo, or armor. Use the autocomplete suggestions.", ephemeral=True)
+            await pda.send(interaction, pda.embed("COMBAT", status=
+                "Unknown weapon, ammo, or armor. Use the autocomplete suggestions."), public=public)
             return
         if w["caliber"] != a["caliber"]:
-            await interaction.response.send_message(
-                f"{w['name']} fires {w['caliber']}, but {a['name']} is {a['caliber']}.", ephemeral=True)
+            await pda.send(interaction, pda.embed("COMBAT", status=
+                f"{w['name']} fires {w['caliber']}, but {a['name']} is {a['caliber']}."), public=public)
             return
         plates = []
         if plate:
             p = self.items["plates"].get(plate)
             if not p or p.get("liner"):
-                await interaction.response.send_message("Unknown plate.", ephemeral=True)
+                await pda.send(interaction, pda.embed("COMBAT", status="Unknown plate."), public=public)
                 return
             plates.append(p)
         if liner and "kevlar_liner" in self.items["plates"]:
@@ -145,7 +143,7 @@ class CombatCog(commands.Cog):
 
         result = engine.resolve_attack(w, a, s, plates=plates, durability=durability,
                                        cover=cover, distance=distance, aim_bonus=aim)
-        await interaction.response.send_message(embed=build_attack_embed(result, w, a, s, plates))
+        await pda.send(interaction, build_attack_embed(result, w, a, s, plates), public=public)
 
     @attack.autocomplete("weapon")
     async def _weapon_ac(self, interaction: discord.Interaction, current: str):
@@ -168,20 +166,19 @@ class CombatCog(commands.Cog):
     # -- /checkitem ----------------------------------------------------------
     @app_commands.command(name="checkitem", description="Look up a weapon, ammo type, armor suit, or plate.")
     @app_commands.describe(item="Item to look up")
-    async def checkitem(self, interaction: discord.Interaction, item: str) -> None:
+    async def checkitem(self, interaction: discord.Interaction, item: str, public: Optional[bool] = None) -> None:
         cat, _, key = item.partition(":")
         data = self.items.get(cat, {}).get(key)
         if not data:
-            await interaction.response.send_message("Item not found. Use the autocomplete.", ephemeral=True)
+            await pda.send(interaction, pda.embed("ITEM DATABASE", status="Item not found. Use the autocomplete."), public=public)
             return
-        e = discord.Embed(title=data["name"], description=data.get("description", ""),
-                          colour=discord.Colour.from_rgb(76, 95, 58))
-        e.set_author(name=cat.rstrip("s").title() if cat != "armor" else "Armor")
+        e = pda.embed("ITEM DATABASE", pda.line("Item", data["name"]) + "\n" + pda.line("Category", cat),
+                      status=data.get("description") or "Item record retrieved.")
         skip = {"name", "description"}
         for k, v in data.items():
             if k not in skip:
-                e.add_field(name=k.replace("_", " ").title(), value=str(v), inline=True)
-        await interaction.response.send_message(embed=e)
+                e.add_field(name=k.replace("_", " ").title(), value=pda.value(v), inline=True)
+        await pda.send(interaction, e, public=public)
 
     @checkitem.autocomplete("item")
     async def _item_ac(self, interaction: discord.Interaction, current: str):
