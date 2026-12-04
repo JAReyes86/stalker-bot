@@ -4,6 +4,13 @@ A modular Python Discord bot for a S.T.A.L.K.E.R. tabletop RPG server. StalkerBo
 tracks individual characters, persistent inventories, and d20-based actions through
 PDA-styled slash commands.
 
+## StalkerWeb PDA
+
+The companion static web app in [`web/`](web/README.md) provides dispatches, weighted
+loot and skinning, tabletop dice/checks, and a faction NPC scratchpad. Preview with
+`python -m http.server 8000 --bind 127.0.0.1` from this folder, then open
+`http://localhost:8000/web/`. See the web README for JSON schemas and free deployment.
+
 ## Features
 
 - Zone clock with automatic PDA newsfeed dispatches.
