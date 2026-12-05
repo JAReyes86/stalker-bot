@@ -60,6 +60,10 @@ try{
         const values=[0,...Array.from({length:source.roll_count.min},()=>[ticket,0,...(expected.amount?[0]:[])]).flat()];
         const report=await evaluate(`(()=>{const original=Math.random,values=${JSON.stringify(values)};Math.random=()=>values.shift()??0;document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));Math.random=original;return document.getElementById('loot-result').textContent;})()`);
         assert.ok(report.includes(expected.name),`${url}: missing ${category}: ${report}`);assert.ok(report.includes('Total haul weight:'));seen.add(category);start+=weight;
+        const label=({junk:'Junk',tool:'Tool',money:'Money',parts:'Parts',medical:'Medical',mutant_parts:'Mutant Parts'})[category];
+        const check=await evaluate(`(async()=>{let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{text=value;}}});document.getElementById('copy-loot').click();await Promise.resolve();return {badges:Array.from(document.querySelectorAll('.category-badge'),e=>e.textContent),text};})()`);
+        assert.ok(check.badges.length&&check.badges.every(b=>b===label),`${type}/${category} badge`);
+        assert.ok(check.text.includes('['+label+']'),`${type}/${category} clipboard`);
       }
     }
     assert.equal(seen.size,6);

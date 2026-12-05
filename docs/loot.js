@@ -1,6 +1,8 @@
 // Category and item weights are independent relative probabilities. Rarity is
 // descriptive: multiplying by another rarity factor would distort table weights.
 export const rarityLabel = value => value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const categoryLabels = {junk:'Junk', tool:'Tool', money:'Money', parts:'Parts', medical:'Medical', mutant_parts:'Mutant Parts'};
+export const categoryLabel = value => categoryLabels[value] || (value ? rarityLabel(value) : 'Unknown');
 export const kg = value => `${Number(value.toFixed(3))} kg`;
 const rangeOK = r => r && Number.isSafeInteger(r.min) && Number.isSafeInteger(r.max) && r.min >= 1 && r.max >= r.min && r.max <= 100000;
 const positive = n => Number.isFinite(n) && n > 0;
@@ -48,7 +50,7 @@ export function generateCategoryLoot(data, context, searches, random = Math.rand
 export function formatLootReport(heading, report) {
   const lines = report.items.map(item => {
     const details = [item.rarity && rarityLabel(item.rarity), Number.isFinite(item.weight_kg) && `${kg(item.weight_kg)} each; ${kg(item.totalWeight)} total`, item.note, item.tag].filter(Boolean);
-    return `• ${item.quantity} × ${item.name}${details.length ? ` — ${details.join(' · ')}` : ''}`;
+    return `• [${categoryLabel(item.category)}] ${item.quantity} × ${item.name}${details.length ? ` — ${details.join(' · ')}` : ''}`;
   });
   return [`PDA RECOVERY / ${heading}`, ...(Number.isFinite(report.totalWeight) ? [`Total haul weight: ${kg(report.totalWeight)}`] : []), ...report.checks, ...(lines.length ? lines : ['No usable items recovered.'])].join('\n');
 }

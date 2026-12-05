@@ -257,6 +257,8 @@ function generateLoot(data, catalog, context, searches, skill, random = Math.ran
 // Category and item weights are independent relative probabilities. Rarity is
 // descriptive: multiplying by another rarity factor would distort table weights.
 const rarityLabel = value => value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const categoryLabels = {junk:'Junk', tool:'Tool', money:'Money', parts:'Parts', medical:'Medical', mutant_parts:'Mutant Parts'};
+const categoryLabel = value => categoryLabels[value] || (value ? rarityLabel(value) : 'Unknown');
 const kg = value => `${Number(value.toFixed(3))} kg`;
 const rangeOK = r => r && Number.isSafeInteger(r.min) && Number.isSafeInteger(r.max) && r.min >= 1 && r.max >= r.min && r.max <= 100000;
 const positive = n => Number.isFinite(n) && n > 0;
@@ -304,7 +306,7 @@ function generateCategoryLoot(data, context, searches, random = Math.random) {
 function formatLootReport(heading, report) {
   const lines = report.items.map(item => {
     const details = [item.rarity && rarityLabel(item.rarity), Number.isFinite(item.weight_kg) && `${kg(item.weight_kg)} each; ${kg(item.totalWeight)} total`, item.note, item.tag].filter(Boolean);
-    return `• ${item.quantity} × ${item.name}${details.length ? ` — ${details.join(' · ')}` : ''}`;
+    return `• [${categoryLabel(item.category)}] ${item.quantity} × ${item.name}${details.length ? ` — ${details.join(' · ')}` : ''}`;
   });
   return [`PDA RECOVERY / ${heading}`, ...(Number.isFinite(report.totalWeight) ? [`Total haul weight: ${kg(report.totalWeight)}`] : []), ...report.checks, ...(lines.length ? lines : ['No usable items recovered.'])].join('\n');
 }
@@ -409,6 +411,7 @@ $('loot-form').addEventListener('submit',e=>{
     for(const check of report.checks)result.append(make('p','hint',check));
     for(const item of report.items){
       const row=make('div','drop-row'),info=make('div','drop-info'),title=make('div','drop-title',item.name);
+      title.append(make('span','category-badge',categoryLabel(item.category)));
       if(item.rarity){const badge=make('span','rarity-badge',rarityLabel(item.rarity));badge.dataset.rarity=item.rarity;title.append(badge);}
       info.append(title);
       if(Number.isFinite(item.weight_kg))info.append(make('small','drop-weight',`${kg(item.weight_kg)} each · ${kg(item.totalWeight)} total`));

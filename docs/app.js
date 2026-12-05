@@ -1,4 +1,4 @@
-import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, rarityLabel, kg} from './loot.js';
+import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, rarityLabel, categoryLabel, kg} from './loot.js';
 import {bundledLoot} from './loot-fallback.js';
 import {initPdaFeedback} from './pda-feedback.js';
 import {factions, sampleNames} from './sample-data.js';
@@ -96,6 +96,7 @@ $('loot-form').addEventListener('submit',e=>{
     for(const check of report.checks)result.append(make('p','hint',check));
     for(const item of report.items){
       const row=make('div','drop-row'),info=make('div','drop-info'),title=make('div','drop-title',item.name);
+      title.append(make('span','category-badge',categoryLabel(item.category)));
       if(item.rarity){const badge=make('span','rarity-badge',rarityLabel(item.rarity));badge.dataset.rarity=item.rarity;title.append(badge);}
       info.append(title);
       if(Number.isFinite(item.weight_kg))info.append(make('small','drop-weight',`${kg(item.weight_kg)} each · ${kg(item.totalWeight)} total`));
