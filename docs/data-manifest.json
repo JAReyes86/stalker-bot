@@ -1,5 +1,6 @@
 {
   "files": [
-    "npc_names.json"
+    "npc_names.json",
+    "loot_tables.json"
   ]
 }

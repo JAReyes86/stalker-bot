@@ -1,0 +1,1550 @@
+{
+  "version": "1.0",
+  "sources": {
+    "stash": {
+      "label": "Stashes & Containers",
+      "roll_count": {
+        "min": 2,
+        "max": 5
+      },
+      "category_weights": {
+        "junk": 42,
+        "parts": 20,
+        "medical": 15,
+        "tool": 13,
+        "money": 10
+      }
+    },
+    "corpse": {
+      "label": "Dead Stalkers & Bodies",
+      "roll_count": {
+        "min": 1,
+        "max": 4
+      },
+      "category_weights": {
+        "junk": 38,
+        "money": 24,
+        "medical": 20,
+        "parts": 10,
+        "tool": 8
+      }
+    },
+    "mutant": {
+      "label": "Mutant Skinning",
+      "roll_count": {
+        "min": 1,
+        "max": 2
+      },
+      "category_weights": {
+        "mutant_parts": 100
+      }
+    }
+  },
+  "items": {
+    "junk": [
+      {
+        "id": "itm_ball_peen_hammer",
+        "name": "Ball-peen hammer",
+        "weight_kg": 0.65,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_leather_boots",
+        "name": "Leather boots",
+        "weight_kg": 1.1,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_broken_detector",
+        "name": "Broken detector",
+        "weight_kg": 0.3,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_deck_of_cards",
+        "name": "Deck of cards",
+        "weight_kg": 0.08,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "itm_field_cutlery",
+        "name": "Field cutlery",
+        "weight_kg": 0.15,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "itm_duct_tape",
+        "name": "Duct tape",
+        "weight_kg": 0.2,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "itm_empty_syringe",
+        "name": "Empty syringe",
+        "weight_kg": 0.02,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "itm_broken_flashlight",
+        "name": "Broken flashlight",
+        "weight_kg": 0.25,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_leather_gloves",
+        "name": "Leather gloves",
+        "weight_kg": 0.18,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_leather_belt",
+        "name": "Leather belt",
+        "weight_kg": 0.22,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_industrial_grease",
+        "name": "Industrial grease",
+        "weight_kg": 0.45,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_hand_watch",
+        "name": "Hand watch",
+        "weight_kg": 0.07,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "itm_old_headlamp",
+        "name": "Old headlamp",
+        "weight_kg": 0.14,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_plastic_jar",
+        "name": "Plastic jar",
+        "weight_kg": 0.1,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "itm_jewelry_box",
+        "name": "Jewelry box",
+        "weight_kg": 0.35,
+        "rarity": "uncommon",
+        "weight": 7
+      },
+      {
+        "id": "itm_book",
+        "name": "A book",
+        "weight_kg": 0.4,
+        "rarity": "common",
+        "weight": 11,
+        "note": "Could be anything, GM discretion"
+      },
+      {
+        "id": "itm_telescopic_mirror",
+        "name": "Telescopic mirror",
+        "weight_kg": 0.12,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_acoustics_analyzer",
+        "name": "Acoustics Analyzer",
+        "weight_kg": 0.85,
+        "rarity": "rare",
+        "weight": 4,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_acoustics_sensor",
+        "name": "Acoustics Sensor",
+        "weight_kg": 0.45,
+        "rarity": "rare",
+        "weight": 5,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_lada_alternator",
+        "name": "Lada alternator",
+        "weight_kg": 4.2,
+        "rarity": "uncommon",
+        "weight": 6
+      },
+      {
+        "id": "itm_lada_radiator",
+        "name": "Lada radiator",
+        "weight_kg": 5.5,
+        "rarity": "uncommon",
+        "weight": 5
+      },
+      {
+        "id": "detector_simple",
+        "name": "Basic Anomaly Detector",
+        "weight_kg": 0.32,
+        "rarity": "uncommon",
+        "weight": 7,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "detector_advanced",
+        "name": "Advanced Anomaly Detector",
+        "weight_kg": 0.36,
+        "rarity": "rare",
+        "weight": 4,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "detector_elite",
+        "name": "Elite Anomaly Detector",
+        "weight_kg": 0.4,
+        "rarity": "very_rare",
+        "weight": 2,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_anomaly_sensor",
+        "name": "Anomaly Sensor",
+        "weight_kg": 0.5,
+        "rarity": "rare",
+        "weight": 4,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_broken_pda",
+        "name": "Broken PDA",
+        "weight_kg": 0.25,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_bug_spray",
+        "name": "Bug spray",
+        "weight_kg": 0.22,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_scientific_calculator",
+        "name": "Scientific calculator",
+        "weight_kg": 0.16,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_car_battery",
+        "name": "Car battery",
+        "weight_kg": 12.5,
+        "rarity": "uncommon",
+        "weight": 5
+      },
+      {
+        "id": "itm_soviet_control_panel",
+        "name": "Old Soviet Control Panel",
+        "weight_kg": 3.8,
+        "rarity": "rare",
+        "weight": 3,
+        "note": "Rare technological item"
+      },
+      {
+        "id": "itm_copper_pipe",
+        "name": "Copper pipe",
+        "weight_kg": 0.9,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_chain_cross",
+        "name": "Chain with cross",
+        "weight_kg": 0.04,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_gold_chain",
+        "name": "Gold chain",
+        "weight_kg": 0.05,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "itm_gold_ring",
+        "name": "Gold ring",
+        "weight_kg": 0.02,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "itm_gold_tooth",
+        "name": "Gold tooth",
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 6
+      },
+      {
+        "id": "itm_silver_chain",
+        "name": "Silver chain",
+        "weight_kg": 0.05,
+        "rarity": "uncommon",
+        "weight": 7
+      },
+      {
+        "id": "itm_silver_ring",
+        "name": "Silver ring",
+        "weight_kg": 0.02,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_earbuds",
+        "name": "Generic earbuds",
+        "weight_kg": 0.03,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_rop30_flare",
+        "name": "ROP-30 flare",
+        "weight_kg": 0.35,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_flash_drive_sensitive",
+        "name": "Flash drive with sensitive data",
+        "weight_kg": 0.02,
+        "rarity": "rare",
+        "weight": 4,
+        "note": "Can be sold to info brokers"
+      },
+      {
+        "id": "itm_moskvich_fuel_pump",
+        "name": "Moskvich fuel pump",
+        "weight_kg": 1.6,
+        "rarity": "uncommon",
+        "weight": 6
+      },
+      {
+        "id": "itm_geiger_scientific",
+        "name": "Scientific Geiger Counter",
+        "weight_kg": 0.42,
+        "rarity": "rare",
+        "weight": 4,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_broken_glasses",
+        "name": "Broken reading glasses",
+        "weight_kg": 0.04,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_wool_gloves",
+        "name": "Wool gloves",
+        "weight_kg": 0.12,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_hammer",
+        "name": "Hammer",
+        "weight_kg": 0.75,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_keys",
+        "name": "Keys",
+        "weight_kg": 0.06,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_latex_gloves",
+        "name": "Latex gloves",
+        "weight_kg": 0.03,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_motorola_razr_v3",
+        "name": "Motorola Razer V3",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 7,
+        "note": "Flip phone, contains info"
+      },
+      {
+        "id": "itm_nokia_3310",
+        "name": "Nokia 3310",
+        "weight_kg": 0.13,
+        "rarity": "uncommon",
+        "weight": 8,
+        "note": "Old phone, contains info"
+      },
+      {
+        "id": "itm_samsung_sgh_x495",
+        "name": "Samsung SGH-X495",
+        "weight_kg": 0.09,
+        "rarity": "uncommon",
+        "weight": 7,
+        "note": "Flip phone, contains info"
+      },
+      {
+        "id": "itm_siemens_a35",
+        "name": "Siemens A-35",
+        "weight_kg": 0.12,
+        "rarity": "uncommon",
+        "weight": 7,
+        "note": "Burner phone, contains info"
+      },
+      {
+        "id": "itm_paper_note",
+        "name": "Paper note",
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 14,
+        "note": "Could be anything, GM discretion"
+      },
+      {
+        "id": "itm_oscillation_sensor",
+        "name": "Oscillation Sensor",
+        "weight_kg": 0.48,
+        "rarity": "rare",
+        "weight": 4,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_scientist_pda",
+        "name": "Scientist's PDA",
+        "weight_kg": 0.28,
+        "rarity": "very_rare",
+        "weight": 2,
+        "note": "Very sensitive data, can be sold or returned to ecologists for money"
+      },
+      {
+        "id": "itm_psy_emission_analyzer",
+        "name": "Psy Emission Analyzer",
+        "weight_kg": 0.95,
+        "rarity": "rare",
+        "weight": 3,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_sandpaper",
+        "name": "Roll of sandpaper",
+        "weight_kg": 0.15,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_wool_scarf",
+        "name": "Wool scarf",
+        "weight_kg": 0.18,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_screwdriver",
+        "name": "Screwdriver",
+        "weight_kg": 0.16,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_pliers",
+        "name": "Pliers",
+        "weight_kg": 0.24,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_old_rifle_sling",
+        "name": "Old rifle sling",
+        "weight_kg": 0.18,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_pair_of_socks",
+        "name": "Pair of socks",
+        "weight_kg": 0.07,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "itm_soviet_dosimeter",
+        "name": "Old Soviet Dosimeter",
+        "weight_kg": 0.38,
+        "rarity": "uncommon",
+        "weight": 7,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_sparkplug",
+        "name": "Sparkplug",
+        "weight_kg": 0.08,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_steel_bearing",
+        "name": "Steel bearing",
+        "weight_kg": 0.05,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_microwave_transformer",
+        "name": "Microwave transformer",
+        "weight_kg": 3.4,
+        "rarity": "uncommon",
+        "weight": 6
+      },
+      {
+        "id": "itm_leather_wallet",
+        "name": "Leather wallet",
+        "weight_kg": 0.09,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_wd40",
+        "name": "WD-40",
+        "weight_kg": 0.35,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_welding_tools",
+        "name": "Welding tools",
+        "weight_kg": 2.4,
+        "rarity": "uncommon",
+        "weight": 6
+      },
+      {
+        "id": "itm_welding_goggles",
+        "name": "Welding goggles",
+        "weight_kg": 0.22,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_small_photograph",
+        "name": "Small photograph",
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 13,
+        "note": "Could be anything, GM discretion"
+      },
+      {
+        "id": "itm_small_radio",
+        "name": "Small radio",
+        "weight_kg": 0.3,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_broken_radio",
+        "name": "Broken radio",
+        "weight_kg": 0.28,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_rope",
+        "name": "Rope",
+        "weight_kg": 0.8,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "itm_steel_wool",
+        "name": "Steel wool",
+        "weight_kg": 0.1,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_walkie_talkie",
+        "name": "Walkie talkie",
+        "weight_kg": 0.34,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_bed_spread",
+        "name": "Bed spread",
+        "weight_kg": 1.2,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_laptop",
+        "name": "Laptop",
+        "weight_kg": 2.3,
+        "rarity": "rare",
+        "weight": 3,
+        "note": "Could be anything, GM discretion"
+      },
+      {
+        "id": "itm_synthetic_ropes",
+        "name": "Synthetic ropes",
+        "weight_kg": 0.65,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_camo_tarpaulin",
+        "name": "Camouflaged tarpaulin",
+        "weight_kg": 1.45,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_soaked_underwear",
+        "name": "Soaked underwear",
+        "weight_kg": 0.12,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_military_radio",
+        "name": "Military radio",
+        "weight_kg": 1.35,
+        "rarity": "rare",
+        "weight": 4,
+        "note": "Military item, contains sensitive info"
+      },
+      {
+        "id": "itm_briefcase",
+        "name": "Briefcase",
+        "weight_kg": 1.8,
+        "rarity": "uncommon",
+        "weight": 6
+      },
+      {
+        "id": "itm_military_shovel",
+        "name": "Military field shovel",
+        "weight_kg": 0.95,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_old_shovel",
+        "name": "Old shovel",
+        "weight_kg": 1.3,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "itm_map_smuggling",
+        "name": "Map with smuggling routes",
+        "weight_kg": 0.05,
+        "rarity": "rare",
+        "weight": 3,
+        "note": "Rare informational item"
+      },
+      {
+        "id": "itm_map_secret_passages",
+        "name": "Map with secret passages",
+        "weight_kg": 0.05,
+        "rarity": "rare",
+        "weight": 3,
+        "note": "Rare informational item"
+      },
+      {
+        "id": "itm_map_settlements",
+        "name": "Map with stalker settlements",
+        "weight_kg": 0.05,
+        "rarity": "uncommon",
+        "weight": 6,
+        "note": "Old, outdated, but still useful"
+      },
+      {
+        "id": "itm_map_zone",
+        "name": "Map of the Zone",
+        "weight_kg": 0.06,
+        "rarity": "uncommon",
+        "weight": 7
+      },
+      {
+        "id": "itm_newspaper",
+        "name": "Newspaper",
+        "weight_kg": 0.08,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_old_newspaper",
+        "name": "Old newspaper",
+        "weight_kg": 0.08,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "itm_mutant_analyzer",
+        "name": "Mutant activity analyzer",
+        "weight_kg": 0.78,
+        "rarity": "rare",
+        "weight": 4,
+        "tag": "Scientific Equipment"
+      },
+      {
+        "id": "itm_personal_journal",
+        "name": "Personal journal",
+        "weight_kg": 0.25,
+        "rarity": "uncommon",
+        "weight": 6,
+        "note": "Grants x1 stash location on use, consumes item"
+      },
+      {
+        "id": "itm_compression_bag",
+        "name": "Compression bag",
+        "weight_kg": 0.2,
+        "rarity": "common",
+        "weight": 10
+      },
+      {
+        "id": "patch_stalker",
+        "name": "Loner faction patch",
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 10,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_bandit",
+        "name": "Bandit faction patch",
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 10,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_dolg",
+        "name": "Duty faction patch",
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 7,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_freedom",
+        "name": "Freedom faction patch",
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 7,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_ecolog",
+        "name": "Ecologist faction patch",
+        "weight_kg": 0.01,
+        "rarity": "rare",
+        "weight": 5,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_csky",
+        "name": "Clear Sky faction patch",
+        "weight_kg": 0.01,
+        "rarity": "rare",
+        "weight": 5,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_killer",
+        "name": "Mercenary faction patch",
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 6,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_army",
+        "name": "Military faction patch",
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 7,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_renegade",
+        "name": "Renegade faction patch",
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 8,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_monolith",
+        "name": "Monolith faction patch",
+        "weight_kg": 0.01,
+        "rarity": "rare",
+        "weight": 4,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      },
+      {
+        "id": "patch_greh",
+        "name": "Sin faction patch",
+        "weight_kg": 0.01,
+        "rarity": "very_rare",
+        "weight": 2,
+        "sources": [
+          "corpse",
+          "stash"
+        ]
+      }
+    ],
+    "tool": [
+      {
+        "id": "itm_bolts",
+        "name": "Pack of bolts",
+        "weight_kg": 0.3,
+        "rarity": "common",
+        "weight": 16
+      },
+      {
+        "id": "itm_batteries",
+        "name": "Battery pack",
+        "weight_kg": 0.25,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "itm_repairkit_tier_1",
+        "name": "Basic toolkit",
+        "weight_kg": 1.6,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_repairkit_tier_2",
+        "name": "Advanced toolkit",
+        "weight_kg": 2.1,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "itm_repairkit_tier_3",
+        "name": "Expert toolkit",
+        "weight_kg": 2.6,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "itm_maintenance_toolkit",
+        "name": "Maintenance toolkit",
+        "weight_kg": 1.4,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_tailor_toolkit",
+        "name": "Tailor toolkit",
+        "weight_kg": 0.85,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "itm_gunsmith_tools",
+        "name": "Gunsmithing tools",
+        "weight_kg": 1.9,
+        "rarity": "rare",
+        "weight": 4,
+        "note": "Allows crafting ammunition"
+      },
+      {
+        "id": "itm_drug_kit",
+        "name": "Drug-making kit",
+        "weight_kg": 1.25,
+        "rarity": "rare",
+        "weight": 4,
+        "note": "Allows making medical items"
+      },
+      {
+        "id": "itm_army_kettle",
+        "name": "Army kettle",
+        "weight_kg": 0.45,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_multifuel_stove",
+        "name": "Multi-fuel stove",
+        "weight_kg": 0.7,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_cooking_kit",
+        "name": "Field cooking kit",
+        "weight_kg": 0.95,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_sleeping_bag",
+        "name": "Sleeping bag",
+        "weight_kg": 1.5,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "itm_grooming_kit",
+        "name": "Grooming kit",
+        "weight_kg": 0.25,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "itm_firestarter",
+        "name": "Firestarter set",
+        "weight_kg": 0.12,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "itm_multitool",
+        "name": "Multitool",
+        "weight_kg": 0.28,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "itm_matches",
+        "name": "Matchbox",
+        "weight_kg": 0.03,
+        "rarity": "common",
+        "weight": 16
+      },
+      {
+        "id": "itm_swiss_knife",
+        "name": "Swiss knife",
+        "weight_kg": 0.14,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "itm_quick_release",
+        "name": "Quick Release System",
+        "weight_kg": 0.4,
+        "rarity": "rare",
+        "weight": 4
+      }
+    ],
+    "money": [
+      {
+        "id": "rubles_coins",
+        "name": "Rubles (coins)",
+        "amount": {
+          "min": 1,
+          "max": 9
+        },
+        "weight_kg": 0.02,
+        "rarity": "common",
+        "weight": 24
+      },
+      {
+        "id": "rubles_10",
+        "name": "10 Ruble note",
+        "amount": {
+          "min": 1,
+          "max": 4
+        },
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 22
+      },
+      {
+        "id": "rubles_50",
+        "name": "50 Ruble note",
+        "amount": {
+          "min": 1,
+          "max": 3
+        },
+        "weight_kg": 0.01,
+        "rarity": "common",
+        "weight": 18
+      },
+      {
+        "id": "rubles_100",
+        "name": "100 Ruble note",
+        "amount": {
+          "min": 1,
+          "max": 3
+        },
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 15
+      },
+      {
+        "id": "rubles_500",
+        "name": "500 Ruble note",
+        "amount": {
+          "min": 1,
+          "max": 2
+        },
+        "weight_kg": 0.01,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "rubles_1000",
+        "name": "1000 Ruble note",
+        "amount": {
+          "min": 1,
+          "max": 2
+        },
+        "weight_kg": 0.01,
+        "rarity": "rare",
+        "weight": 7
+      },
+      {
+        "id": "rubles_5000",
+        "name": "5000 Ruble note",
+        "amount": {
+          "min": 1,
+          "max": 1
+        },
+        "weight_kg": 0.01,
+        "rarity": "very_rare",
+        "weight": 4
+      }
+    ],
+    "parts": [
+      {
+        "id": "prt_fasteners",
+        "name": "Fasteners",
+        "weight_kg": 0.12,
+        "rarity": "common",
+        "weight": 18
+      },
+      {
+        "id": "prt_resistors",
+        "name": "A box of resistors",
+        "weight_kg": 0.1,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "prt_transistors",
+        "name": "A box of transistors",
+        "weight_kg": 0.1,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "prt_capacitors",
+        "name": "A pack of capacitors",
+        "weight_kg": 0.12,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "prt_copper_wire",
+        "name": "Copper wire",
+        "weight_kg": 0.25,
+        "rarity": "common",
+        "weight": 16
+      },
+      {
+        "id": "prt_ammo_parts",
+        "name": "Ammo parts",
+        "weight_kg": 0.35,
+        "rarity": "uncommon",
+        "weight": 11
+      },
+      {
+        "id": "prt_scrap_metal",
+        "name": "Metallic scrap",
+        "weight_kg": 0.6,
+        "rarity": "common",
+        "weight": 18
+      }
+    ],
+    "medical": [
+      {
+        "id": "antirad",
+        "name": "Anti-radiation drugs",
+        "weight_kg": 0.05,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "medkit",
+        "name": "First-aid kit",
+        "weight_kg": 0.3,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "medkit_army",
+        "name": "Army medkit",
+        "weight_kg": 0.35,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "medkit_scientic",
+        "name": "Scientific medkit",
+        "weight_kg": 0.4,
+        "rarity": "rare",
+        "weight": 5
+      },
+      {
+        "id": "drug_caffeine",
+        "name": "Caffeine tablets",
+        "weight_kg": 0.04,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "bandage",
+        "name": "Bandages",
+        "weight_kg": 0.05,
+        "rarity": "common",
+        "weight": 18
+      },
+      {
+        "id": "tourniquet",
+        "name": "Tourniquet",
+        "weight_kg": 0.08,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "drug_psy_blockade",
+        "name": "Psy-block",
+        "weight_kg": 0.05,
+        "rarity": "rare",
+        "weight": 5
+      },
+      {
+        "id": "drug_radioprotector",
+        "name": "Radioprotectant",
+        "weight_kg": 0.05,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "drug_sleepingpills",
+        "name": "027 R pills (sleeping pills)",
+        "weight_kg": 0.04,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "stimpack",
+        "name": "Improvised stimpack",
+        "weight_kg": 0.08,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "stimpack_army",
+        "name": "Military stimpack",
+        "weight_kg": 0.09,
+        "rarity": "rare",
+        "weight": 5
+      },
+      {
+        "id": "stimpack_scientic",
+        "name": "Scientific stimpack",
+        "weight_kg": 0.1,
+        "rarity": "very_rare",
+        "weight": 3
+      },
+      {
+        "id": "yadulin",
+        "name": "Yadulin",
+        "weight_kg": 0.06,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "akvatabs",
+        "name": "Akvatabs",
+        "weight_kg": 0.03,
+        "rarity": "common",
+        "weight": 15
+      }
+    ],
+    "mutant_parts": [
+      {
+        "id": "mutant_part_chimera_kogot",
+        "name": "Chimera horn",
+        "mutant": "Chimera",
+        "weight_kg": 0.12,
+        "rarity": "very_rare",
+        "weight": 3
+      },
+      {
+        "id": "mutant_part_chimera_claw",
+        "name": "Chimera claw",
+        "mutant": "Chimera",
+        "weight_kg": 0.12,
+        "rarity": "very_rare",
+        "weight": 3
+      },
+      {
+        "id": "mutant_part_heart_chimera",
+        "name": "Chimera heart",
+        "mutant": "Chimera",
+        "weight_kg": 2.0,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "mutant_part_chimera_hide",
+        "name": "Chimera hide",
+        "mutant": "Chimera",
+        "weight_kg": 3.2,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "mutant_part_controller_glass",
+        "name": "Controller brain tissue",
+        "mutant": "Controller",
+        "weight_kg": 1.54,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "mutant_part_controller_hand",
+        "name": "Controller hand",
+        "mutant": "Controller",
+        "weight_kg": 0.12,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "mutant_part_controller_scalp",
+        "name": "Controller scalp",
+        "mutant": "Controller",
+        "weight_kg": 0.45,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "mutant_part_snork_mask",
+        "name": "Snork mask",
+        "mutant": "Snork",
+        "weight_kg": 0.4,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "mutant_part_snork_leg",
+        "name": "Snork leg",
+        "mutant": "Snork",
+        "weight_kg": 0.22,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "mutant_part_boar_leg",
+        "name": "Boar leg",
+        "mutant": "Boar",
+        "weight_kg": 0.23,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "mutant_part_tusk_boar",
+        "name": "Boar fang",
+        "mutant": "Boar",
+        "weight_kg": 0.1,
+        "rarity": "common",
+        "weight": 14
+      },
+      {
+        "id": "mutant_part_boar_pelt",
+        "name": "Boar pelt",
+        "mutant": "Boar",
+        "weight_kg": 2.1,
+        "rarity": "common",
+        "weight": 11
+      },
+      {
+        "id": "mutant_part_brain_burer",
+        "name": "Burer brain",
+        "mutant": "Burer",
+        "weight_kg": 1.25,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "mutant_part_burer_hand",
+        "name": "Burer hand",
+        "mutant": "Burer",
+        "weight_kg": 0.12,
+        "rarity": "rare",
+        "weight": 5
+      },
+      {
+        "id": "mutant_part_burer_skin",
+        "name": "Burer skin",
+        "mutant": "Burer",
+        "weight_kg": 1.65,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "mutant_part_cat_claw",
+        "name": "Cat claw",
+        "mutant": "Cat",
+        "weight_kg": 0.06,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "mutant_part_cat_tail",
+        "name": "Cat tail",
+        "mutant": "Cat",
+        "weight_kg": 0.13,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "mutant_part_cat_thyroid",
+        "name": "Cat thyroid",
+        "mutant": "Cat",
+        "weight_kg": 0.09,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "mutant_part_dog_heart",
+        "name": "Dog heart",
+        "mutant": "Blind Dog",
+        "weight_kg": 0.15,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "mutant_part_dog_liver",
+        "name": "Dog liver",
+        "mutant": "Blind Dog",
+        "weight_kg": 0.26,
+        "rarity": "common",
+        "weight": 13
+      },
+      {
+        "id": "mutant_part_dog_tail",
+        "name": "Dog tail",
+        "mutant": "Blind Dog",
+        "weight_kg": 0.08,
+        "rarity": "common",
+        "weight": 16
+      },
+      {
+        "id": "mutant_part_pseudodog_fang",
+        "name": "Pseudodog fang",
+        "mutant": "Pseudodog",
+        "weight_kg": 0.05,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "mutant_part_pseudodog_tail",
+        "name": "Pseudodog tail",
+        "mutant": "Pseudodog",
+        "weight_kg": 0.11,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "mutant_part_pseudodog_fur",
+        "name": "Pseudodog fur",
+        "mutant": "Pseudodog",
+        "weight_kg": 1.15,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "mutant_part_psydog_fur",
+        "name": "Psy-dog fur",
+        "mutant": "Psy-dog",
+        "weight_kg": 1.2,
+        "rarity": "rare",
+        "weight": 5
+      },
+      {
+        "id": "mutant_part_flesh_eye",
+        "name": "Flesh eye",
+        "mutant": "Flesh",
+        "weight_kg": 0.02,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "mutant_part_flesh_hide",
+        "name": "Flesh hide",
+        "mutant": "Flesh",
+        "weight_kg": 2.4,
+        "rarity": "common",
+        "weight": 12
+      },
+      {
+        "id": "mutant_part_fracture_hand",
+        "name": "Fracture hand",
+        "mutant": "Fracture",
+        "weight_kg": 0.12,
+        "rarity": "uncommon",
+        "weight": 9
+      },
+      {
+        "id": "mutant_part_heart_bloodsucker",
+        "name": "Bloodsucker heart",
+        "mutant": "Bloodsucker",
+        "weight_kg": 0.2,
+        "rarity": "rare",
+        "weight": 5
+      },
+      {
+        "id": "mutant_part_krovosos_jaw",
+        "name": "Bloodsucker jaw",
+        "mutant": "Bloodsucker",
+        "weight_kg": 0.16,
+        "rarity": "rare",
+        "weight": 6
+      },
+      {
+        "id": "mutant_part_bloodsucker_skin",
+        "name": "Bloodsucker skin",
+        "mutant": "Bloodsucker",
+        "weight_kg": 1.5,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "mutant_part_lurker_eye",
+        "name": "Lurker eye",
+        "mutant": "Lurker",
+        "weight_kg": 0.02,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "mutant_part_lurker_tail",
+        "name": "Lurker tail",
+        "mutant": "Lurker",
+        "weight_kg": 0.02,
+        "rarity": "uncommon",
+        "weight": 10
+      },
+      {
+        "id": "mutant_part_lurker_hide",
+        "name": "Lurker hide",
+        "mutant": "Lurker",
+        "weight_kg": 1.35,
+        "rarity": "uncommon",
+        "weight": 8
+      },
+      {
+        "id": "mutant_part_pseudogiant_eye",
+        "name": "Pseudogiant eye",
+        "mutant": "Pseudogiant",
+        "weight_kg": 0.03,
+        "rarity": "very_rare",
+        "weight": 3
+      },
+      {
+        "id": "mutant_part_pseudogiant_hand",
+        "name": "Pseudogiant hand",
+        "mutant": "Pseudogiant",
+        "weight_kg": 0.18,
+        "rarity": "very_rare",
+        "weight": 3
+      },
+      {
+        "id": "mutant_part_pseudogiant_hide",
+        "name": "Pseudogiant hide",
+        "mutant": "Pseudogiant",
+        "weight_kg": 4.8,
+        "rarity": "very_rare",
+        "weight": 2
+      },
+      {
+        "id": "mutant_part_psysucker_hand",
+        "name": "Psysucker hand",
+        "mutant": "Psysucker",
+        "weight_kg": 0.02,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "mutant_part_psysucker_skin",
+        "name": "Psysucker skin",
+        "mutant": "Psysucker",
+        "weight_kg": 1.45,
+        "rarity": "rare",
+        "weight": 4
+      },
+      {
+        "id": "mutant_part_tushkano_head",
+        "name": "Tushkano head",
+        "mutant": "Tushkano",
+        "weight_kg": 0.14,
+        "rarity": "common",
+        "weight": 15
+      },
+      {
+        "id": "mutant_part_zombie_hand",
+        "name": "Zombie hand",
+        "mutant": "Zombie",
+        "weight_kg": 0.09,
+        "rarity": "common",
+        "weight": 15
+      }
+    ]
+  }
+}

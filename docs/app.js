@@ -1,6 +1,8 @@
+import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, rarityLabel, kg} from './loot.js';
+import {bundledLoot} from './loot-fallback.js';
 import {initPdaFeedback} from './pda-feedback.js';
-import {factions, sampleNames, sampleLoot} from './sample-data.js';
-import {pick, rollDice, penetration, artifactHunt, encounterCheck, generateLoot, validLoot} from './engine.js';
+import {factions, sampleNames} from './sample-data.js';
+import {pick, rollDice, penetration, artifactHunt, encounterCheck, generateLoot} from './engine.js';
 
 const pdaFeedback = initPdaFeedback();
 
@@ -43,24 +45,68 @@ async function load(file,fallback,validate){
   }
   return {data:fallback,sample:true};
 }
+async function loadLoot(){
+  try {const response=await fetch('data/loot_tables.json',{cache:'no-store'});if(response.ok){const tables=await response.json();if(validCategoryLoot(tables))return {data:tables,sample:false};}}catch{}
+  return {data:bundledLoot,sample:true};
+}
 // A manifest gives hosts without directory listings an explicit, reliable data location.
 async function loadData(){
+  if(location.protocol==='file:')return {names:{data:sampleNames,sample:true},loot:{data:bundledLoot,sample:true},catalog:{data:{},sample:true}};
   let manifest=null;try{const r=await fetch('./data-manifest.json',{cache:'no-store'});if(r.ok)manifest=await r.json();}catch{}
-  async function get(file,fallback,validate){if(manifest?.files?.includes(file)){try{const r=await fetch(new URL(`data/${file}`,location.href),{cache:'no-store'});const d=await r.json();if(r.ok&&validate(d))return {data:d,sample:false};}catch{}return {data:fallback,sample:true};}if(manifest?.mode==='bundled')return {data:fallback,sample:true};return load(file,fallback,validate);}
-  const [names,loot,catalog]=await Promise.all([get('npc_names.json',sampleNames,validNames),get('loot_tables.json',sampleLoot,validLoot),get('items.json',{},validCatalog)]);
+  async function get(file,fallback,validate){if(manifest?.files?.includes(file)){try{const r=await fetch(new URL(`data/${file}`,location.href),{cache:'no-store'});const d=await r.json();if(r.ok&&validate(d))return {data:d,sample:false};}catch{}return {data:fallback,sample:true};}if(manifest)return {data:fallback,sample:true};return load(file,fallback,validate);}
+  const [names,loot,catalog]=await Promise.all([get('npc_names.json',sampleNames,validNames),loadLoot(),get('items.json',{},validCatalog)]);
   return {names,loot,catalog};
 }
 const data=await loadData();
 const catalog=Object.fromEntries(Object.entries(data.catalog.data).flatMap(([category,items])=>Object.entries(items).map(([key,value])=>[`${category}:${key}`,value])));
 $('names-source').textContent=data.names.sample?'Bundled faction name samples':'Imported faction name pools';
-$('loot-source-status').textContent=data.loot.sample?'Bundled sample loot tables':'Loaded repository loot tables';
+$('loot-source-status').textContent=data.loot.sample?'Bundled loot tables (offline fallback)':'Loaded data/loot_tables.json';
 $('data-status').textContent=(data.names.sample||data.loot.sample)?'DATA / SAMPLE POOLS ACTIVE':'DATA / IMPORTED POOLS';
 function nameFor(faction){let p=data.names.data.factions[faction];const groups=Object.values(p.groups||{}).filter(g=>nonemptyStrings(g.first)&&nonemptyStrings(g.last));if(groups.length)p=pick(groups);if(nonemptyStrings(p.first)&&nonemptyStrings(p.last))return `${pick(p.first)} ${pick(p.last)}`;return pick(p.monikers);}
-const typeLabels={container:'Stashes & containers',stalker:'Dead stalkers',mutant:'Mutant skinning'};
-for(const type of new Set(data.loot.data.pools.map(p=>p.source_type)))$('loot-type').add(new Option(typeLabels[type],type));
-function sources(){const type=$('loot-type').value;$('loot-source').replaceChildren();for(const key of new Set(data.loot.data.pools.filter(p=>p.source_type===type).map(p=>p.source_key)))$('loot-source').add(new Option(human(key),key));$('corpse-fields').hidden=type!=='stalker';$('loot-skill').disabled=type!=='mutant';}
+const categoryLoot=validCategoryLoot(data.loot.data);
+const typeLabels={container:'Stashes & containers',stalker:'Dead stalkers & bodies',mutant:'Mutant skinning',stash:'Stashes & containers',corpse:'Dead stalkers & bodies'};
+const sourceTypes=categoryLoot?Object.keys(data.loot.data.sources):[...new Set(data.loot.data.pools.map(p=>p.source_type))];
+for(const type of sourceTypes)$('loot-type').add(new Option(typeLabels[type]||human(type),type));
+function sources(){
+  const type=$('loot-type').value,select=$('loot-source');select.replaceChildren();
+  if(categoryLoot){
+    const options=type==='mutant'?[['all','All Mutants'],...mutantSpecies(data.loot.data).map(s=>[s,s])]:[[type,typeLabels[type]]];
+    for(const [value,label] of options)select.add(new Option(label,value));
+  }else for(const key of new Set(data.loot.data.pools.filter(p=>p.source_type===type).map(p=>p.source_key)))select.add(new Option(human(key),key));
+  $('corpse-fields').hidden=categoryLoot||type!=='stalker';
+  $('loot-skill').closest('div').hidden=categoryLoot;
+  $('loot-skill').disabled=categoryLoot||type!=='mutant';
+  $('loot-region').hidden=categoryLoot;
+  document.querySelector('label[for="loot-region"]').hidden=categoryLoot;
+  $('loot-rules').textContent=categoryLoot?'Each search uses the source’s roll count, then weighted categories and items. Skinning draws only from the selected species.':'Matching base, faction, rank, region and tier pools stack. Skinning: d20 + modifier ≥ harvest DC.';
+}
 $('loot-type').addEventListener('change',sources);sources();
-$('loot-form').addEventListener('submit',e=>{e.preventDefault();try{const context={source_type:$('loot-type').value,source_key:$('loot-source').value,region:$('loot-region').value.trim().toLowerCase()};if(context.source_type==='stalker')Object.assign(context,{faction:$('loot-faction').value,rank:$('loot-rank').value,tier:Number($('loot-tier').value)||null});const count=Number($('loot-count').value),skill=Number($('loot-skill').value);if(!Number.isInteger(count)||count<1||count>20||!Number.isInteger(skill)||Math.abs(skill)>20)throw new Error('Use 1–20 searches and a skinning modifier from −20 to +20.');const report=generateLoot(data.loot.data,catalog,context,count,skill);const heading=`${human(context.source_key)} · ${count} search${count===1?'':'es'}`;const lines=report.items.map(i=>`${i.quantity} × ${i.name} — ${i.note}`);state.lootText=[`PDA RECOVERY / ${heading}`,...report.checks,...(lines.length?lines:['No usable items recovered.']),`Pools: ${report.pools.join(', ')}`].join('\n');const result=$('loot-result');result.replaceChildren(make('h3','report-heading',heading));for(const check of report.checks)result.append(make('p','hint',check));for(const item of report.items){const row=make('div','drop-row'),info=make('div','',item.name);info.append(make('small','',item.note));row.append(info,make('span','drop-quantity',`× ${item.quantity}`));result.append(row);}if(!report.items.length)result.append(make('p','','No usable items recovered.'));result.append(make('p','hint',`Matched pools: ${report.pools.join(', ')}`));pdaFeedback('generate');}catch(error){toast(error.message);}});
+$('loot-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  try{
+    const context={source_type:$('loot-type').value,source_key:$('loot-source').value,region:$('loot-region').value.trim().toLowerCase()};
+    if(context.source_type==='stalker')Object.assign(context,{faction:$('loot-faction').value,rank:$('loot-rank').value,tier:Number($('loot-tier').value)||null});
+    const count=Number($('loot-count').value),skill=Number($('loot-skill').value);
+    if(!Number.isInteger(count)||count<1||count>20||!Number.isInteger(skill)||Math.abs(skill)>20)throw new Error('Use 1–20 searches and a skinning modifier from −20 to +20.');
+    const report=categoryLoot?generateCategoryLoot(data.loot.data,context,count):generateLoot(data.loot.data,catalog,context,count,skill);
+    const heading=`${$('loot-source').selectedOptions[0].textContent} · ${count} search${count===1?'':'es'}`;
+    state.lootText=formatLootReport(heading,report);
+    const result=$('loot-result');result.replaceChildren(make('h3','report-heading',heading));
+    if(Number.isFinite(report.totalWeight))result.append(make('p','haul-weight',`Total haul weight: ${kg(report.totalWeight)}`));
+    for(const check of report.checks)result.append(make('p','hint',check));
+    for(const item of report.items){
+      const row=make('div','drop-row'),info=make('div','drop-info'),title=make('div','drop-title',item.name);
+      if(item.rarity){const badge=make('span','rarity-badge',rarityLabel(item.rarity));badge.dataset.rarity=item.rarity;title.append(badge);}
+      info.append(title);
+      if(Number.isFinite(item.weight_kg))info.append(make('small','drop-weight',`${kg(item.weight_kg)} each · ${kg(item.totalWeight)} total`));
+      if(item.note)info.append(make('small','',item.note));
+      if(item.tag)info.append(make('small','drop-tag',item.tag));
+      row.append(info,make('span','drop-quantity',`× ${item.quantity}`));result.append(row);
+    }
+    if(!report.items.length)result.append(make('p','','No usable items recovered.'));
+    pdaFeedback('generate');
+  }catch(error){toast(error.message);}
+});
 $('copy-loot').addEventListener('click',()=>copy(state.lootText));
 function renderRolls(){const log=$('roll-log');log.replaceChildren();for(const r of rolls){const row=make('div','history-row'),info=make('div','',r.label);info.append(make('small','',`${r.time} · ${r.detail}`));row.append(info,make('strong','',String(r.total)));log.append(row);}if(!rolls.length){log.append(make('p','hint','Your session rolls will appear here.'));$('roll-latest').textContent='AWAITING INPUT';}else{const latest=$('roll-latest');latest.replaceChildren(make('span','',rolls[0].label),make('strong','',String(rolls[0].total)),make('small','',rolls[0].detail));}}
 function logRoll(label,total,detail){pdaFeedback('generate');rolls.unshift({label,total,detail,time:zoneTime(new Date())});rolls=rolls.slice(0,100);save('stalkerweb.rolls.v1',rolls);renderRolls();}

@@ -10,7 +10,7 @@ From the repository root:
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://localhost:8000/docs/ (use HTTP, not `file://`). The standard Python server's directory listing lets the app discover existing `../data/*.json` without requesting missing optional files. The roster loads imported names from `docs/data/` through its manifest; other absent datasets use bundled samples. Run `python scripts/build_pda_data.py` to rebuild names, then reload. Zone time is real time in `Europe/Kyiv`, independent of the bot's campaign clock. The battery and signal indicators are decorative.
+Open http://localhost:8000/docs/. Opening `docs/index.html` via `file://` uses the generated classic-script app and the full bundled loot tables without local fetches; the roster uses sample names in that mode. The standard Python server's directory listing lets the app discover existing `../data/*.json` without requesting missing optional files. The roster loads imported names from `docs/data/` through its manifest; loot loads `docs/data/loot_tables.json` directly and falls back to a bundled copy if unavailable or invalid. Run `python scripts/build_pda_data.py` to rebuild names, then reload. Zone time is real time in `Europe/Kyiv`, independent of the bot's campaign clock. The battery and signal indicators are decorative.
 
 ## Deploy for free
 
@@ -30,7 +30,7 @@ Tests: `node --test docs/tests/*.test.js` (Node 18+). The static site itself req
 
 ## Public JSON contract
 
-Keep files UTF-8 JSON. Source files belong in the repository's `data/`, not `docs/`. The copy script maintains the deployment manifest. Invalid/missing datasets fall back independently; source labels show which ones are samples. The repository importer produces the names schema below and mirrors it into `docs/data/`. The bot owns the automated Discord newsfeed; this site has only Loot & Skinning, Dice & Checks, and Stalker Roster tabs.
+Keep files UTF-8 JSON. Web loot tables belong in `docs/data/loot_tables.json`. The copy script prefers public files in `docs/data/`, then checks the repository’s `data/`. It maintains the deployment manifest. Invalid/missing datasets fall back independently; source labels show which ones are samples. The repository importer produces the names schema below and mirrors it into `docs/data/`. The bot owns the automated Discord newsfeed; this site has only Loot & Skinning, Dice & Checks, and Stalker Roster tabs.
 
 `npc_names.json`: all twelve canonical faction keys are required. Each value needs nonempty `first` and `last` string arrays, or a nonempty `monikers` string array. First/last pairs take precedence; moniker-only factions generate callsigns. Names are up to 150 characters per component. Optional `groups` contain compatible first/last pools; the roster selects a group before generating a name, preserving rank/title pairings.
 
@@ -38,15 +38,11 @@ Keep files UTF-8 JSON. Source files belong in the repository's `data/`, not `doc
 {"factions":{"loner":{"first":["Yuri"],"last":["Volkov"],"monikers":["Rust"]},"bandit":{"monikers":["Shiv"]},"duty":{"monikers":["Bastion"]},"freedom":{"monikers":["Haze"]},"military":{"monikers":["Falcon"]},"merc":{"monikers":["Rook"]},"clear_sky":{"monikers":["Reed"]},"ecologists":{"monikers":["Geiger"]},"monolith":{"monikers":["Pilgrim"]},"renegade":{"monikers":["Splinter"]},"sin":{"monikers":["Ash"]},"unisg":{"monikers":["Echo"]}}}
 ```
 
-`loot_tables.json` uses the **existing bot schema**, unchanged:
+`docs/data/loot_tables.json` uses `sources` (`stash`, `corpse`, `mutant`) and six item arrays: `junk`, `tool`, `money`, `parts`, `medical`, `mutant_parts`. Each search rolls the source’s inclusive `roll_count`, selects a category using `category_weights`, then selects an item by its relative `weight`, with replacement. `rarity` is displayed verbatim as a readable badge; it does not apply a second probability multiplier. Optional inclusive `amount.min`–`amount.max` controls stack quantities, including ruble coins/notes. Quantities count the named units (for example, 3 × 10 Ruble note); `weight_kg` is per unit and is multiplied by quantity for the haul weight.
 
-```json
-{"items":[{"id":"supplies:bandage","name":"Bandage","category":"medical"}],"pools":[{"id":"container_stash","source_type":"container","source_key":"stash","draws_min":1,"draws_max":3,"drops":[{"key":"bandage","item_id":"supplies:bandage","weight":3,"min":1,"max":2,"notes":"Sealed pack"},{"key":"empty","weight":1}]}]}
-```
+Mutant species are read from `items.mutant_parts[].mutant`, sorted, and offered alongside All Mutants. A selected species filters candidates before weighted selection. These tables contain no harvest DC, faction, rank, tier, or region filters, so those controls are hidden for this schema. Item `note` and `tag` appear in the report and Discord copy text. Repeated item IDs aggregate within each report.
 
-Pool source types: `container`, `stalker`, `mutant`; source keys populate the UI directly. Optional exact-match filters: `faction`, `rank`, `region`, integer `tier`. Use lowercase canonical values; null/omitted filters are wildcards. All matching pools stack. Each pool draws an inclusive `draws_min`–`draws_max` count (0–100), with replacement using positive relative weights. Quantity defaults to 1; inclusive positive integer `min`/`max` up to 100000. Missing/null `item_id` means empty. Mutants require numeric `harvest_dc`; each search rolls d20 + skinning against the highest matched DC, gating the entire harvest. Natural 1/20 have no automatic effect. Searches repeat the complete operation 1–20 times. There is no invented luck bonus.
-
-Optional `condition` and `notes` strings on drops/items display verbatim; otherwise condition is explicitly left to the GM. Equal item/notes entries aggregate. Equipment names resolve through optional `items.json`: `{ "weapons": { "ak74": { "name": "AK-74" } } }`, using ID `weapons:ak74`. Inline loot item names take precedence; unknown IDs remain visible.
+After editing JSON or JS modules, run `python docs/build_offline.py` to regenerate `loot-fallback.js` and `offline-app.js`. `python docs/build.py` also regenerates these before packaging. HTTP uses the source ES modules; `file://` uses the same modules combined into a classic script. The legacy bot pool engine remains supported by its own API and regression tests.
 
 ## Session behavior
 

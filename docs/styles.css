@@ -16,6 +16,16 @@
 .system-picker{padding:16px 18px 0;border-bottom:1px solid var(--line)}
 .system-picker select{font-size:12px}
 .system-forms{flex:1;overscroll-behavior:contain}
+.drop-info{min-width:0;overflow-wrap:anywhere}
+.drop-title{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.rarity-badge{font-size:9px;text-transform:uppercase;letter-spacing:.5px;border:1px solid currentColor;padding:2px 5px;color:#aeb4a2}
+.rarity-badge[data-rarity=uncommon]{color:#a8c781}
+.rarity-badge[data-rarity=rare]{color:#88bddd}
+.rarity-badge[data-rarity=very_rare]{color:#cb9ce3}
+.rarity-badge[data-rarity=legendary]{color:#e5bd69}
+.haul-weight{color:var(--amber);padding-bottom:12px;border-bottom:1px solid var(--line);font-size:12px}
+.drop-row .drop-tag{color:var(--amber)}
+.drop-quantity{flex-shrink:0;white-space:nowrap}
 .form-heading{font-size:12px;margin:18px 0 12px;padding-top:18px;border-top:1px solid var(--line);color:var(--amber)}
 .latest-roll small{display:block;font-size:11px}
 .roll-log,.panel-body,.roster-stack{scrollbar-width:thin;scrollbar-color:#515b42 #151915;overscroll-behavior:contain}

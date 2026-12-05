@@ -2,11 +2,13 @@
 import json
 from pathlib import Path
 import shutil
+from build_offline import build_offline
 
 WEB = Path(__file__).resolve().parent
 OUT = WEB.parent / "dist"
 OUT.mkdir(exist_ok=True)
-for name in ("index.html", "styles.css", "app.js", "pda-audio.js", "pda-feedback.js", "engine.js", "sample-data.js"):
+build_offline()
+for name in ("index.html", "styles.css", "bootstrap.js", "offline-app.js", "loot.js", "loot-fallback.js", "app.js", "pda-audio.js", "pda-feedback.js", "engine.js", "sample-data.js"):
     shutil.copyfile(WEB / name, OUT / name)
 (OUT / "data").mkdir(exist_ok=True)
 files = []
@@ -14,7 +16,9 @@ files = []
 (OUT / "data" / "pda_chatter.json").unlink(missing_ok=True)
 # Explicit allowlist: never publish SQLite files, bot state, or arbitrary data/ files.
 for name in ("loot_tables.json", "items.json", "npc_names.json"):
-    source = WEB.parent / "data" / name
+    source = WEB / "data" / name
+    if not source.exists():
+        source = WEB.parent / "data" / name
     destination = OUT / "data" / name
     if source.exists():
         json.loads(source.read_text(encoding="utf-8"))
