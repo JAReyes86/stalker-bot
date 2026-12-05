@@ -1,18 +1,14 @@
-"""
-Zone clock cog.
-
-Every 2-4 REAL hours (re-randomized each tick) the in-universe clock advances
-one hour and a PDA dispatch is posted to the configured newsfeed channel.
-State persists in data/state.json (atomic writes).
-"""
+"""Persistent RP minutes, idle hour fallback, and serialized NPC delivery."""
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import math
 import os
 import random
 import tempfile
+from time import monotonic, time as wall_time
 from pathlib import Path
 from typing import Any
 
@@ -25,10 +21,23 @@ from newsfeed import Newsfeed, Transmission
 log = logging.getLogger(__name__)
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
-DEFAULT_STATE: dict[str, Any] = {"day": 1, "hour": 12, "minute": 0, "channel_id": None, "paused": False}
+DEFAULT_STATE: dict[str, Any] = {"day": 1, "hour": 12, "minute": 0, "channel_id": None, "paused": False, "last_activity_at": None}
 
 # Testing: set CLOCK_TEST_MINUTES=1 in .env to tick every minute instead of every 2-4 hours.
 TEST_INTERVAL_MINUTES = float(os.getenv("CLOCK_TEST_MINUTES", "0") or 0)
+
+def idle_window_seconds(value: str) -> float:
+    try:
+        minutes = float(value)
+        if math.isfinite(minutes) and minutes > 0:
+            return minutes * 60
+    except ValueError:
+        pass
+    log.warning("Invalid PDA_IDLE_MINUTES; using 10 minutes.")
+    return 600
+
+
+IDLE_SECONDS = idle_window_seconds(os.getenv("PDA_IDLE_MINUTES", "10"))
 
 # ---------------------------------------------------------------------------
 # State helpers
@@ -41,6 +50,9 @@ def _valid(raw: Any) -> bool:
             and isinstance(raw["hour"], int) and 0 <= raw["hour"] <= 23
             and isinstance(raw["minute"], int) and 0 <= raw["minute"] <= 59
             and isinstance(raw["paused"], bool)
+            and (raw.get("last_activity_at") is None or (
+                type(raw["last_activity_at"]) in (int, float)
+                and math.isfinite(raw["last_activity_at"]) and raw["last_activity_at"] >= 0))
             and (raw.get("channel_id") is None or isinstance(raw["channel_id"], int))
         )
     except KeyError:
@@ -52,7 +64,7 @@ def load_state(path: Path = STATE_PATH) -> dict[str, Any]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         if _valid(raw):
-            return {"channel_id": None, **raw}
+            return {**DEFAULT_STATE, **raw}
         log.warning("state.json has invalid values; resetting to defaults.")
     except FileNotFoundError:
         log.info("state.json missing; creating with defaults.")
@@ -79,11 +91,12 @@ def save_state(state: dict[str, Any], path: Path = STATE_PATH) -> None:
         raise
 
 
-def advance(state: dict[str, Any], hours: int) -> None:
-    """Advance the clock in place, wrapping 23:00 -> 00:00 and incrementing the day."""
-    total = state["hour"] + hours
-    state["day"] += total // 24
-    state["hour"] = total % 24
+def advance(state: dict[str, Any], hours: int = 0, *, minutes: int = 0) -> None:
+    """Advance whole RP minutes, carrying through hour and campaign-day boundaries."""
+    total = state["hour"] * 60 + state["minute"] + hours * 60 + minutes
+    days, minute_of_day = divmod(total, 24 * 60)
+    state["day"] += days
+    state["hour"], state["minute"] = divmod(minute_of_day, 60)
 
 
 def time_phase(hour: int) -> str:
@@ -114,6 +127,10 @@ class ClockCog(commands.Cog):
         self.lock = asyncio.Lock()
         self.dispatch_lock = asyncio.Lock()
         self._first_run = True
+        self._clock_anchor = monotonic()
+        last_activity = self.state["last_activity_at"]
+        age = max(0, wall_time() - last_activity) if last_activity is not None else 0
+        self._last_activity_mono = self._clock_anchor - age
 
     async def cog_load(self) -> None:
         self.clock_loop.start()
@@ -128,15 +145,24 @@ class ClockCog(commands.Cog):
         if isinstance(turn, tuple):
             turn = Transmission(*turn)
         return pda.dispatch_embed(speaker=turn.speaker, message=turn.text, faction=turn.faction,
-                                  day=self.state['day'], hour=self.state['hour'], minute=self.state['minute'],
-                                  icon_url=turn.icon_url, correction=header == "PDA // TIME CORRECTION")
+                                  hour=self.state['hour'], minute=self.state['minute'], icon_url=turn.icon_url)
 
     async def cog_app_command_error(self, interaction, error):
         await pda.command_error(interaction, error)
 
-    async def post_dispatch(self, header: str = "PDA // ZONE DISPATCH") -> bool:
+    async def post_dispatch(self, header: str = "PDA // ZONE DISPATCH", *, idle_bump: bool = False) -> bool:
         """Serialize complete conversations; a failed turn aborts the remaining chain."""
         async with self.dispatch_lock:
+            # The check shares the conversation lock so a scheduled tick cannot
+            # jump an hour between turns or race with a just-completed reply.
+            if idle_bump:
+                async with self.lock:
+                    if self.state["paused"]:
+                        return False
+                    if monotonic() - self._last_activity_mono >= IDLE_SECONDS:
+                        advance(self.state, 1)
+                        self._clock_anchor = monotonic()
+                        save_state(self.state)
             turns = self.newsfeed.dispatch(allow_conversation=header == "PDA // ZONE DISPATCH")
             for turn in turns:
                 if turn.delay:
@@ -145,18 +171,44 @@ class ClockCog(commands.Cog):
                     return False
             return True
 
+    def _sync_minutes(self) -> None:
+        """Called under state lock. Retain sub-minute remainder across quick replies."""
+        now = monotonic()
+        if self.state["paused"]:
+            self._clock_anchor = now
+            return
+        minutes = int(max(0, now - self._clock_anchor) // 60)
+        if minutes:
+            advance(self.state, minutes=minutes)
+            self._clock_anchor += minutes * 60
+            save_state(self.state)
+
+    async def _prepare_transmission(self, header: str, transmission: Transmission) -> discord.Embed:
+        async with self.lock:
+            self._sync_minutes()
+            return self.build_embed(header, transmission=transmission)
+
+    async def _record_activity(self) -> None:
+        async with self.lock:
+            self._last_activity_mono = monotonic()
+            self.state["last_activity_at"] = wall_time()
+            save_state(self.state)
+
     async def _post_transmission(self, header: str, transmission: Transmission) -> bool:
         """Retry the same turn via the bot channel when webhook delivery fails."""
-        message = self.build_embed(header, transmission=transmission)
         if self.webhook is not None:
             try:
+                message = await self._prepare_transmission(header, transmission)
                 await self.webhook.send(embed=message, username=transmission.speaker[:80],
                                         allowed_mentions=discord.AllowedMentions.none(), wait=True)
-                return True
             except Exception:
                 # Delivery must not stop time progression, including transport errors.
                 # Do not log webhook exceptions: their URLs contain credentials.
                 log.warning("PDA webhook delivery failed; trying the configured bot channel.")
+            else:
+                # A persistence failure after a successful send must not resend it.
+                await self._record_activity()
+                return True
         channel_id = self.state.get("channel_id")
         if not channel_id:
             log.warning("No newsfeed channel set; use /setchannel.")
@@ -165,7 +217,10 @@ class ClockCog(commands.Cog):
         try:
             if channel is None:
                 channel = await self.bot.fetch_channel(channel_id)
+            # Fetch/retry may take time: stamp the actual delivery attempt.
+            message = await self._prepare_transmission(header, transmission)
             await channel.send(embed=message, allowed_mentions=discord.AllowedMentions.none())  # type: ignore[union-attr]
+            await self._record_activity()
             return True
         except (discord.HTTPException, AttributeError, OSError) as exc:
             log.error("Could not post to channel %s: %s", channel_id, exc)
@@ -178,10 +233,7 @@ class ClockCog(commands.Cog):
         if self._first_run:
             self._first_run = False
         elif not self.state["paused"]:
-            async with self.lock:
-                advance(self.state, 1)
-                save_state(self.state)
-            await self.post_dispatch()
+            await self.post_dispatch(idle_bump=True)
         # Next tick in a random 2-4 real hours.
         if TEST_INTERVAL_MINUTES > 0:
             self.clock_loop.change_interval(minutes=TEST_INTERVAL_MINUTES)
@@ -227,6 +279,7 @@ class ClockCog(commands.Cog):
                       post: bool = False) -> None:
         async with self.lock:
             self.state.update(day=day, hour=hour, minute=minute)
+            self._clock_anchor = monotonic()
             save_state(self.state)
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Zone time", f"{hour:02d}:{minute:02d}") +
                        "\n" + pda.line("Day", day), status="Zone clock set."))
@@ -240,6 +293,7 @@ class ClockCog(commands.Cog):
     async def advancetime(self, interaction: discord.Interaction,
                           hours: app_commands.Range[int, 1, 720], post: bool = True) -> None:
         async with self.lock:
+            self._sync_minutes()
             advance(self.state, hours)
             save_state(self.state)
         s = self.state
@@ -254,7 +308,9 @@ class ClockCog(commands.Cog):
     @app_commands.guild_only()
     async def pausetime(self, interaction: discord.Interaction) -> None:
         async with self.lock:
+            self._sync_minutes()
             self.state["paused"] = not self.state["paused"]
+            self._clock_anchor = monotonic()
             save_state(self.state)
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Clock", "PAUSED" if self.state["paused"] else "RUNNING"),
                                             status="Automatic clock status updated."))

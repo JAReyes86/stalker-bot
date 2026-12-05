@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from bot import StalkerBot
-from cogs.clock import ClockCog, DEFAULT_STATE, advance, load_state, save_state, time_phase
+from cogs.clock import ClockCog, DEFAULT_STATE, advance, load_state, save_state, time_phase, idle_window_seconds
 
 
 class StateTests(unittest.TestCase):
@@ -45,6 +45,31 @@ class StateTests(unittest.TestCase):
         state = {**DEFAULT_STATE, "hour": 23, "minute": 37}
         advance(state, 50)
         self.assertEqual((state["day"], state["hour"], state["minute"]), (4, 1, 37))
+
+    def test_minute_rollover_and_multiple_days(self):
+        state = {**DEFAULT_STATE, "hour":23,"minute":59}
+        advance(state,minutes=1)
+        self.assertEqual((state["day"],state["hour"],state["minute"]),(2,0,0))
+        advance(state,minutes=24*60+125)
+        self.assertEqual((state["day"],state["hour"],state["minute"]),(3,2,5))
+
+    def test_activity_timestamp_migrates_and_roundtrips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/"state.json"
+            legacy = {k:v for k,v in DEFAULT_STATE.items() if k != "last_activity_at"}
+            path.write_text(json.dumps(legacy),encoding="utf-8")
+            self.assertIsNone(load_state(path)["last_activity_at"])
+            state = {**legacy,"last_activity_at":1700000000.5}
+            save_state(state,path)
+            self.assertEqual(load_state(path),state)
+            for value in ("yesterday",-1,float("inf"),float("nan"),True):
+                path.write_text(json.dumps({**legacy,"last_activity_at":value}),encoding="utf-8")
+                self.assertEqual(load_state(path),DEFAULT_STATE)
+
+    def test_configurable_idle_window_rejects_invalid_values(self):
+        self.assertEqual(idle_window_seconds("3"),180)
+        for value in ("bad","0","-1","nan","inf"):
+            self.assertEqual(idle_window_seconds(value),600)
 
     def test_phase_boundaries(self):
         for hour, phase in ((4, "Night"), (5, "Dawn"), (7, "Dawn"), (8, "Daylight"),
@@ -106,6 +131,17 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await bot.close()
 
+    async def test_restart_restores_idle_age_without_adding_offline_minutes(self):
+        state = {**DEFAULT_STATE,"hour":17,"minute":1,"last_activity_at":1000}
+        with patch("cogs.clock.load_state",return_value=state), \
+             patch("cogs.clock.monotonic",return_value=100), \
+             patch("cogs.clock.wall_time",return_value=1300), \
+             patch.dict("os.environ",{"PDA_WEBHOOK_URL":""}):
+            cog = ClockCog(Mock())
+        self.assertEqual(cog._clock_anchor,100)
+        self.assertEqual(cog._last_activity_mono,-200)
+        self.assertEqual((cog.state["hour"],cog.state["minute"]),(17,1))
+
     async def test_restart_skip_pause_and_tick(self):
         cog = ClockCog.__new__(ClockCog)
         cog.state = {**DEFAULT_STATE, "hour": 23}
@@ -123,9 +159,10 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
             cog.post_dispatch.assert_not_awaited()
             cog.state["paused"] = False
             await ClockCog.clock_loop.coro(cog)
-            self.assertEqual((cog.state["day"], cog.state["hour"]), (2, 0))
-            save.assert_called_once_with(cog.state)
-            cog.post_dispatch.assert_awaited_once_with()
+            # Dispatch owns the serialized idle check and minute accounting.
+            self.assertEqual((cog.state["day"], cog.state["hour"]), (1, 23))
+            save.assert_not_called()
+            cog.post_dispatch.assert_awaited_once_with(idle_bump=True)
             cog.clock_loop.change_interval.assert_called_with(hours=2.5)
         with patch("cogs.clock.TEST_INTERVAL_MINUTES", 1):
             cog.state["paused"] = True

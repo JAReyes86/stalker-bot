@@ -36,13 +36,9 @@ def embed(module: str, description: str = "", *, status: str | None = None) -> d
     return result
 
 
-def dispatch_embed(*, speaker: str, message: str, faction: str, day: int, hour: int,
-                   minute: int, icon_url: str | None = None, correction: bool = False) -> discord.Embed:
-    """One small author row, spoken text, and a single line of campaign metadata.
-
-    Use author icons only: thumbnails impose unnecessary height on short replies.
-    Visibility is inferred from campaign hour; no live weather is fabricated.
-    """
+def dispatch_embed(*, speaker: str, message: str, faction: str, hour: int,
+                   minute: int, icon_url: str | None = None) -> discord.Embed:
+    """Minimal NPC card: timestamp/name/faction author and spoken text only."""
     style = faction_style(faction)
     timestamp = f"{hour:02d}:{minute:02d}"
     prefix = f"[{timestamp}] - "
@@ -58,11 +54,6 @@ def dispatch_embed(*, speaker: str, message: str, faction: str, day: int, hour: 
     result = discord.Embed(description=body, colour=style.colour)
     icon = safe_icon_url(icon_url) or patch_url(faction)
     result.set_author(name=prefix + name + suffix, **({"icon_url": icon} if icon else {}))
-    visibility = ("Dawn / low visibility" if 5 <= hour < 8 else
-                  "Daylight / visibility good" if 8 <= hour < 17 else
-                  "Dusk / fading visibility" if 17 <= hour < 21 else "Night / low visibility")
-    metadata = f"Day {day} · {timestamp} · {visibility}"
-    result.set_footer(text=("Time correction · " if correction else "") + metadata)
     return result
 
 

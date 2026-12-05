@@ -153,6 +153,7 @@ class Newsfeed:
 class Transmission:
     speaker: str
     text: str
+    # Real seconds before this turn; the clock cog accounts for elapsed time at send.
     delay: float = 0
     faction: str = "loner"
     rank: str = "experienced"

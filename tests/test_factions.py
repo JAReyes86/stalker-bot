@@ -55,7 +55,7 @@ class FactionPatchTests(unittest.TestCase):
 
 class CompactFormatterTests(unittest.TestCase):
     def embed(self, **kwargs):
-        values = dict(speaker='Georg Pilgrim', message='Copy. Moving out.', faction='loner', day=7, hour=8, minute=11)
+        values = dict(speaker='Georg Pilgrim', message='Copy. Moving out.', faction='loner', hour=8, minute=11)
         return pda.dispatch_embed(**(values | kwargs))
 
     def test_author_icon_no_thumbnail_or_title_and_prominent_dialogue(self):
@@ -67,7 +67,7 @@ class CompactFormatterTests(unittest.TestCase):
         self.assertIsNone(e.title)
         self.assertFalse(e.fields)
         self.assertFalse(e.thumbnail)
-        self.assertEqual(e.footer.text, 'Day 7 · 08:11 · Daylight / visibility good')
+        self.assertNotIn('footer',e.to_dict())
         self.assertEqual(len(e.description.splitlines()), 1)
 
     def test_specific_npc_icon_preferred_and_bad_icon_uses_faction_patch(self):
@@ -80,13 +80,12 @@ class CompactFormatterTests(unittest.TestCase):
             self.assertNotIn('icon_url', self.embed().to_dict()['author'])
             self.assertNotIn('icon_url', self.embed(faction='unisg').to_dict()['author'])
 
-    def test_each_faction_accent_survives_formatting_and_visibility_is_compact(self):
+    def test_each_faction_accent_survives_formatting_without_metadata(self):
         for key, style in FACTION_STYLES.items():
             self.assertEqual(self.embed(faction=key).colour.value, style.colour)
-        for hour, phase in [(6,'Dawn'),(12,'Daylight'),(18,'Dusk'),(23,'Night')]:
+        for hour in (6,12,18,23):
             e = self.embed(hour=hour)
-            self.assertIn(phase,e.footer.text)
-            self.assertNotIn('\n',e.footer.text)
+            self.assertNotIn('footer',e.to_dict())
 
     def test_limits_mentions_multiline_and_long_names(self):
         e = self.embed(speaker='N'*500+'\n@everyone', message='*'+('x'*5000), faction='clear_sky')
