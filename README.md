@@ -1,5 +1,7 @@
 # StalkerWeb and StalkerBot
 
+See the [changelog](CHANGELOG.md) for project milestones, features, and fixes.
+
 Two independent parts support the S.T.A.L.K.E.R. tabletop game:
 
 - **StalkerWeb (`docs/`)** is the static GitHub Pages app for interactive tabletop tools: looting and harvesting, dice rolls and checks, armor/penetration calculations, and NPC generation. Tabletop interaction belongs here.
