@@ -92,7 +92,10 @@ export class PdaAudio {
         this.voice(now + offset, 0.022, gain, 1100, true);
         this.voice(now + offset, 0.035, gain * 0.7, 135);
       };
-      if (kind === 'generate') {
+      if (kind === 'boot') {
+        this.voice(now, 0.12, 0.055, 420);
+        this.voice(now + 0.09, 0.18, 0.045, 630);
+      } else if (kind === 'generate') {
         for (const offset of [0, 0.035, 0.083, 0.12, 0.18, 0.235]) tick(offset, 0.075);
         this.voice(now + 0.29, 0.12, 0.10, 205);
       } else if (kind === 'tab') {

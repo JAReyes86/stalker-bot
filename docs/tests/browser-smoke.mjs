@@ -61,6 +61,11 @@ try{
     await call('Page.navigate',{url});
     for(let i=0;i<100;i++){if(await evaluate("document.getElementById('loot-type')?.options.length===3"))break;await new Promise(r=>setTimeout(r,50));}
     assert.equal(await evaluate("document.getElementById('loot-type').options.length"),3);
+    const startup=await evaluate(`(()=>{const b=document.getElementById('pda-boot'),s=document.querySelector('.screen'),r=b.getBoundingClientRect(),sr=s.getBoundingClientRect();return {visible:!b.hidden,quote:document.getElementById('boot-quote').textContent,inside:r.left>=sr.left&&r.right<=sr.right&&r.top>=sr.top&&r.bottom<=sr.bottom,scroll:document.documentElement.scrollHeight>innerHeight};})()`);
+    assert.ok(startup.visible && startup.quote && startup.inside && !startup.scroll, JSON.stringify(startup));
+    await new Promise(r=>setTimeout(r,2300));
+    assert.equal(await evaluate("document.getElementById('pda-boot').hidden"),true);
+
     const seen=new Set();
     for(const [type,source] of Object.entries(tables.sources)){
       await evaluate(`document.getElementById('loot-type').value=${JSON.stringify(type)};document.getElementById('loot-type').dispatchEvent(new Event('change'));`);

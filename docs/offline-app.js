@@ -94,7 +94,10 @@ class PdaAudio {
         this.voice(now + offset, 0.022, gain, 1100, true);
         this.voice(now + offset, 0.035, gain * 0.7, 135);
       };
-      if (kind === 'generate') {
+      if (kind === 'boot') {
+        this.voice(now, 0.12, 0.055, 420);
+        this.voice(now + 0.09, 0.18, 0.045, 630);
+      } else if (kind === 'generate') {
         for (const offset of [0, 0.035, 0.083, 0.12, 0.18, 0.235]) tick(offset, 0.075);
         this.voice(now + 0.29, 0.12, 0.10, 205);
       } else if (kind === 'tab') {
@@ -480,6 +483,29 @@ function initItemViewer(items, icons, feedback) {
 
 
 const pdaFeedback = initPdaFeedback();
+const boot = document.getElementById('pda-boot');
+const bootQuotes = [
+  'The Zone keeps its own secrets.',
+  'Every path through the Zone has a price.',
+  'Keep your eyes open and your detector close.',
+  'In the Zone, even silence is a warning.',
+  'The Zone gives, and the Zone takes.'
+];
+document.getElementById('boot-quote').textContent = bootQuotes[Math.floor(Math.random() * bootQuotes.length)];
+let bootTimer;
+function finishBoot(event) {
+  if (boot.classList.contains('is-fading') || boot.hidden) return;
+  if (event) { event.preventDefault(); event.stopImmediatePropagation(); }
+  clearTimeout(bootTimer);
+  document.removeEventListener('pointerdown', finishBoot, true);
+  document.removeEventListener('keydown', finishBoot, true);
+  pdaFeedback('boot');
+  boot.classList.add('is-fading');
+  setTimeout(() => { boot.hidden = true; }, 350);
+}
+document.addEventListener('pointerdown', finishBoot, true);
+document.addEventListener('keydown', finishBoot, true);
+bootTimer = setTimeout(finishBoot, 1850);
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e; };

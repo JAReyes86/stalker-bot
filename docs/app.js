@@ -6,6 +6,29 @@ import {factions, sampleNames} from './sample-data.js';
 import {pick, rollDice, penetration, artifactHunt, encounterCheck, generateLoot} from './engine.js';
 
 const pdaFeedback = initPdaFeedback();
+const boot = document.getElementById('pda-boot');
+const bootQuotes = [
+  'The Zone keeps its own secrets.',
+  'Every path through the Zone has a price.',
+  'Keep your eyes open and your detector close.',
+  'In the Zone, even silence is a warning.',
+  'The Zone gives, and the Zone takes.'
+];
+document.getElementById('boot-quote').textContent = bootQuotes[Math.floor(Math.random() * bootQuotes.length)];
+let bootTimer;
+function finishBoot(event) {
+  if (boot.classList.contains('is-fading') || boot.hidden) return;
+  if (event) { event.preventDefault(); event.stopImmediatePropagation(); }
+  clearTimeout(bootTimer);
+  document.removeEventListener('pointerdown', finishBoot, true);
+  document.removeEventListener('keydown', finishBoot, true);
+  pdaFeedback('boot');
+  boot.classList.add('is-fading');
+  setTimeout(() => { boot.hidden = true; }, 350);
+}
+document.addEventListener('pointerdown', finishBoot, true);
+document.addEventListener('keydown', finishBoot, true);
+bootTimer = setTimeout(finishBoot, 1850);
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e; };

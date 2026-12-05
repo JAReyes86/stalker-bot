@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
   <script src="bootstrap.js" defer></script>
+  <noscript><style>.pda-boot{display:none}</style></noscript>
 </head>
 <body>
   <div class="outside-label"><span>STALKERWEB</span><span>PERSONAL DIGITAL ASSISTANT / FIELD TERMINAL</span><span>VER. 1.0</span></div>
@@ -14,6 +15,13 @@
     <div class="screw tl"></div><div class="screw tr"></div><div class="screw bl"></div><div class="screw br"></div>
     <aside class="bezel" aria-hidden="true"><div class="brand">ПДА</div><div class="led green pda-power"></div><small>PWR</small><div class="led amber" data-pda-activity></div><small>NET</small><div class="led red"></div><small>ERR</small><div class="grip"></div><span class="serial">S.W. / 1986</span></aside>
     <div class="screen">
+      <div id="pda-boot" class="pda-boot" role="status" aria-label="PDA starting up. Click or press any key to skip.">
+        <div class="boot-center">
+          <svg class="boot-emblem" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="7" fill="currentColor"/><path d="M45 39 30 13a42 42 0 0 1 40 0L55 39a13 13 0 0 0-10 0ZM39 53 9 53a42 42 0 0 0 20 35l15-26a13 13 0 0 1-5-9ZM61 53h30a42 42 0 0 1-20 35L56 62a13 13 0 0 0 5-9Z" fill="currentColor"/></svg>
+          <div class="boot-copy"><div class="boot-title">S.T.A.L.K.E.R. Web</div><p id="boot-quote"></p></div>
+        </div>
+        <div class="boot-loading"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="7" fill="currentColor"/><path d="M45 39 30 13a42 42 0 0 1 40 0L55 39a13 13 0 0 0-10 0ZM39 53 9 53a42 42 0 0 0 20 35l15-26a13 13 0 0 1-5-9ZM61 53h30a42 42 0 0 1-20 35L56 62a13 13 0 0 0 5-9Z" fill="currentColor"/></svg><span>LOADING PDA OS</span></div>
+      </div>
       <header class="topbar"><div class="section-title">◈ <span id="active-title">FIELD RECOVERY</span></div><div class="system-status"><button type="button" id="sfx-toggle" class="sfx-toggle" aria-label="PDA sound effects" aria-pressed="true">SFX ON</button><span class="signal" data-pda-activity aria-hidden="true">▂▄▆█</span><span class="battery" aria-label="Battery indicator, decorative">▰▰▰</span><time id="clock"></time></div></header>
       <nav role="tablist" aria-label="PDA modules">
         <button role="tab" aria-selected="true" aria-controls="loot" id="tab-loot" tabindex="0"><span>01</span> Loot &amp; Skinning</button>
