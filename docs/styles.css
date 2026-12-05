@@ -144,7 +144,7 @@ input[readonly]{color:var(--muted)}
 }
 
 /* Keep all modules on one row, with horizontal access on very narrow screens. */
-nav { grid-template-columns: repeat(4, minmax(max-content, 1fr)); overflow-x: auto; }
+nav { grid-template-columns: repeat(5, minmax(max-content, 1fr)); overflow-x: auto; }
 nav button { white-space: nowrap; }
 html, body { height: 100vh; height: 100dvh; overflow: hidden; }
 nav { overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
@@ -168,3 +168,5 @@ nav button:active { transform: none; }
 
 .screen:has(.pda-boot:not([hidden])) > :not(.pda-boot){opacity:.55;transition:opacity .75s ease-in-out}.screen.boot-ready:has(.pda-boot:not([hidden])) > :not(.pda-boot){opacity:1}
 @media(prefers-reduced-motion:reduce){.screen:has(.pda-boot:not([hidden])) > :not(.pda-boot){transition:none}}
+
+.settings-panel{flex:1}.settings-body{flex:1}.settings-body .hint{margin-bottom:10px}.settings-actions{display:flex;flex-wrap:wrap;gap:8px}.settings-actions .primary{margin:0}

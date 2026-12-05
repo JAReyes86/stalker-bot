@@ -28,6 +28,7 @@
         <button role="tab" aria-selected="false" aria-controls="dice" id="tab-dice" tabindex="-1"><span>02</span> Dice &amp; Checks</button>
         <button role="tab" aria-selected="false" aria-controls="roster" id="tab-roster" tabindex="-1"><span>03</span> Stalker Roster</button>
         <button role="tab" aria-selected="false" aria-controls="items" id="tab-items" tabindex="-1"><span>04</span> Item viewer</button>
+        <button role="tab" aria-selected="false" aria-controls="settings" id="tab-settings" tabindex="-1"><span>05</span> Settings</button>
       </nav>
       <div class="workspace">
         <section id="loot" role="tabpanel" aria-labelledby="tab-loot">
@@ -102,6 +103,22 @@
           </div>
           <p id="item-count" class="item-count" role="status"></p>
           <div id="item-list" class="item-list" tabindex="0" role="region" aria-label="Item results"></div>
+        </section>
+        <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+          <div class="page-heading"><div><p class="eyebrow">SYSTEM / BOT CONFIGURATION</p><h1>Settings</h1><p>Configure the bot and export its host settings.</p></div></div>
+          <form id="settings-form" class="panel settings-panel">
+            <div class="panel-bar"><h2>Dispatch &amp; clock parameters</h2></div>
+            <div class="panel-body settings-body">
+              <p class="hint">Independent newsfeed dispatch interval (seconds)</p>
+              <div class="field-row"><div><label for="dispatch-min">MINIMUM</label><input id="dispatch-min" type="number" min="1" max="86400" step="any" value="10" required></div><div><label for="dispatch-max">MAXIMUM</label><input id="dispatch-max" type="number" min="1" max="86400" step="any" value="300" required></div></div>
+              <p class="hint">Chained reply delay (seconds)</p>
+              <div class="field-row"><div><label for="reply-min">MINIMUM</label><input id="reply-min" type="number" min="1" max="3600" step="any" value="2" required></div><div><label for="reply-max">MAXIMUM</label><input id="reply-max" type="number" min="1" max="3600" step="any" value="4" required></div></div>
+              <label for="idle-minutes">ZONE CLOCK IDLE BUMP THRESHOLD (MINUTES)</label><input id="idle-minutes" type="number" min="1" max="10080" step="any" value="10" required>
+              <p class="hint">After this much idle time, the next scheduled dispatch bumps the Zone clock by one hour. Channel selection uses /setchannel; faction filters are not supported.</p>
+              <p class="hint">RATE LIMIT SAFEGUARD / Discord Retry-After delays and bounded retries remain active.</p>
+              <div class="settings-actions"><button type="button" id="settings-reset">Reset to Defaults</button><button type="button" id="settings-copy">Copy Config JSON</button><button type="submit" class="primary">Download bot_config.json</button></div>
+            </div>
+          </form>
         </section>
       </div>
       <footer class="statusbar"><span><i class="pda-power" aria-hidden="true"></i> PDA LINK ESTABLISHED</span><span id="data-status">INITIALIZING DATA</span><span>PRIVATE PvE NETWORK</span></footer>

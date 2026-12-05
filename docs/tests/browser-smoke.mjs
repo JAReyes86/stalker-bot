@@ -66,6 +66,20 @@ try{
     await new Promise(r=>setTimeout(r,2800));
     assert.equal(await evaluate("document.getElementById('pda-boot').hidden"),true);
 
+    const settings=await evaluate(`(async()=>{
+      document.getElementById('tab-settings').click();
+      document.getElementById('dispatch-min').value='25';
+      let copied=''; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copied=value;}}});
+      document.getElementById('settings-copy').click(); await Promise.resolve();
+      const tabs=[...document.querySelectorAll('[role=tab]')].map(t=>t.getBoundingClientRect().top);
+      const result={config:JSON.parse(copied),aligned:tabs.every(y=>y===tabs[0]),scroll:document.documentElement.scrollHeight>innerHeight};
+      document.getElementById('settings-reset').click();
+      result.reset=document.getElementById('dispatch-min').value;
+      document.getElementById('tab-loot').click(); return result;
+    })()`);
+    assert.equal(settings.config.dispatch_min_seconds,25); assert.equal(settings.config.dispatch_max_seconds,300);
+    assert.equal(settings.config.reply_min_seconds,2); assert.equal(settings.config.idle_minutes,10);
+    assert.ok(settings.aligned && !settings.scroll); assert.equal(settings.reset,'10');
     const seen=new Set();
     for(const [type,source] of Object.entries(tables.sources)){
       await evaluate(`document.getElementById('loot-type').value=${JSON.stringify(type)};document.getElementById('loot-type').dispatchEvent(new Event('change'));`);
@@ -126,8 +140,8 @@ try{
         });
         const baseline=measure(),samples=[];
         for(let i=0;i<24;i++){
-          if(i%2===0)tabs[i%4].click();
-          else tabs[(i-1)%4].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+          if(i%2===0)tabs[i%5].click();
+          else tabs[(i-1)%5].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
           samples.push({geometry:measure(),x:scrollX,y:scrollY,
             htmlOverflow:getComputedStyle(document.documentElement).overflow,
             bodyOverflow:getComputedStyle(document.body).overflow,

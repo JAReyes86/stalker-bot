@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from pacing import REPLY_DELAY_RANGE
+from bot_config import load_config
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent
@@ -142,11 +143,13 @@ class Newsfeed:
         first = speakers[conversation["turns"][0]["speaker"]].split()[0]
         other = speakers[conversation["turns"][1]["speaker"]].split()[0]
         result = []
+        config = load_config(reply=REPLY_DELAY_RANGE)
+        reply_delay = (config["reply_min_seconds"], config["reply_max_seconds"])
         ranks = {role: random.choice(conversation["ranks"]) for role in speakers}
         for index, turn in enumerate(conversation["turns"]):
             name = speakers[turn["speaker"]]
             text = turn["text"].replace("%speaker_name%", name).replace("%speaker_first_name%", first).replace("%other_first_name%", other)
-            result.append(Transmission(name, text, random.uniform(*REPLY_DELAY_RANGE) if index else 0,
+            result.append(Transmission(name, text, random.uniform(*reply_delay) if index else 0,
                                        faction, ranks[turn["speaker"]]))
         return result
 

@@ -18,6 +18,7 @@ from discord.ext import commands, tasks
 import pda
 from newsfeed import Newsfeed, Transmission
 from pacing import DISPATCH_DELAY_RANGE
+from bot_config import load_config
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ class ClockCog(commands.Cog):
                 async with self.lock:
                     if self.state["paused"]:
                         return False
-                    if monotonic() - self._last_activity_mono >= IDLE_SECONDS:
+                    if monotonic() - self._last_activity_mono >= load_config(idle_minutes=IDLE_SECONDS / 60)["idle_minutes"] * 60:
                         advance(self.state, 1)
                         self._clock_anchor = monotonic()
                         save_state(self.state)
@@ -254,7 +255,8 @@ class ClockCog(commands.Cog):
         # Wait after the preceding conversation completes, including on startup.
         # tasks.loop's usual start-to-start timing could cause immediate catch-up
         # dispatches when a long conversation exceeds the sampled interval.
-        await asyncio.sleep(random.uniform(*DISPATCH_DELAY_RANGE))
+        config = load_config(dispatch=DISPATCH_DELAY_RANGE)
+        await asyncio.sleep(random.uniform(config["dispatch_min_seconds"], config["dispatch_max_seconds"]))
         if not self.state["paused"]:
             await self.post_dispatch(idle_bump=True)
 

@@ -556,10 +556,24 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Copied. Ready for your next transmission.'); }
   catch { const area=make('textarea');area.value=text;area.style.position='fixed';area.style.top='0';document.body.append(area);area.select();let ok=false;try{ok=document.execCommand('copy');}catch{}area.remove();if(ok)toast('Copied to clipboard.');else{window.prompt('Copy this transmission:',text);} }
 }
+const configFields = {'dispatch_min_seconds':'dispatch-min','dispatch_max_seconds':'dispatch-max','reply_min_seconds':'reply-min','reply_max_seconds':'reply-max','idle_minutes':'idle-minutes'};
+const settingsForm = $('settings-form');
+settingsForm.addEventListener('input',()=>{for(const input of settingsForm.querySelectorAll('input'))input.setCustomValidity('');});
+function configJSON() {
+  for (const input of settingsForm.querySelectorAll('input')) input.setCustomValidity('');
+  for (const [low,high] of [['dispatch-min','dispatch-max'],['reply-min','reply-max']]) {
+    if (Number($(low).value) > Number($(high).value)) $(high).setCustomValidity('Maximum must be at least the minimum.');
+  }
+  if (!settingsForm.reportValidity()) return null;
+  return JSON.stringify(Object.fromEntries(Object.entries(configFields).map(([key,id])=>[key,Number($(id).value)])),null,2)+'\n';
+}
+$('settings-reset').addEventListener('click',()=>{settingsForm.reset();for(const input of settingsForm.querySelectorAll('input'))input.setCustomValidity('');toast('Settings reset to defaults.');});
+$('settings-copy').addEventListener('click',()=>{const json=configJSON();if(json!==null)copy(json);});
+settingsForm.addEventListener('submit',event=>{event.preventDefault();const json=configJSON();if(json===null)return;const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const link=make('a');link.href=url;link.download='bot_config.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Configuration downloaded.');});
 const zoneTime = date => new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Kyiv'}).format(date);
 function clock(){ $('clock').textContent=zoneTime(new Date()); $('clock').title='Zone clock · Europe/Kyiv · live real time'; }
 clock();setInterval(clock,1000);
-const titles={loot:'FIELD RECOVERY',dice:'TACTICAL UTILITIES',roster:'STALKER DATABASE',items:'ITEM VIEWER'};
+const titles={loot:'FIELD RECOVERY',dice:'TACTICAL UTILITIES',roster:'STALKER DATABASE',items:'ITEM VIEWER',settings:'BOT SETTINGS'};
 const tabs=[...document.querySelectorAll('[role=tab]')];
 function activate(tab){if(tab.getAttribute('aria-selected')!=='true')pdaFeedback('tab');for(const t of tabs){const active=t===tab;t.setAttribute('aria-selected',active);t.tabIndex=active?0:-1;$(t.getAttribute('aria-controls')).hidden=!active;}$('active-title').textContent=titles[tab.getAttribute('aria-controls')];}
 tabs.forEach((tab,index)=>{tab.addEventListener('click',()=>activate(tab));tab.addEventListener('keydown',event=>{let next;if(event.key==='ArrowRight')next=(index+1)%tabs.length;if(event.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;if(event.key==='Home')next=0;if(event.key==='End')next=tabs.length-1;if(next!==undefined){event.preventDefault();const target=tabs[next],nav=target.parentElement;activate(target);target.focus({preventScroll:true});const bounds=target.getBoundingClientRect(),viewport=nav.getBoundingClientRect();if(bounds.left<viewport.left)nav.scrollLeft+=bounds.left-viewport.left;else if(bounds.right>viewport.right)nav.scrollLeft+=bounds.right-viewport.right;}});});
