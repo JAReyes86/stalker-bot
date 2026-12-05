@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 
-test('three tabs control existing panels, with Loot selected on startup', () => {
+test('four tabs control existing panels, with Loot selected on startup', () => {
   const html=read('index.html');
   const tabs=[...html.matchAll(/<button role="tab"([^>]+)>/g)].map(m=>m[1]);
-  assert.equal(tabs.length,3);
+  assert.equal(tabs.length,4);
   assert.equal(tabs.filter(t=>t.includes('aria-selected="true"')).length,1);
-  for(const [i,id] of ['loot','dice','roster'].entries()){
+  for(const [i,id] of ['loot','dice','roster','items'].entries()){
     assert.ok(tabs[i].includes(`aria-controls="${id}"`));
     assert.ok(tabs[i].includes(`tabindex="${i===0?'0':'-1'}"`));
     const panel=html.match(new RegExp(`<section id="${id}"[^>]+>`))[0];

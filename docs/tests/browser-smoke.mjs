@@ -10,15 +10,25 @@ import assert from 'node:assert/strict';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const tables=JSON.parse(await readFile(join(root,'data/loot_tables.json'),'utf8'));
+const iconMap=JSON.parse(await readFile(join(root,'data/item_icons.json'),'utf8'));
+const unassigned=Object.entries(tables.items).flatMap(([category,items])=>items.map(({id})=>({category,id})))
+  .find(({id})=>!Object.hasOwn(iconMap,id));
+const viewerTables=structuredClone(tables);
+Object.assign(viewerTables.items.junk.find(item=>item.id==='itm_nokia_3310'), {
+  description:'Test description', cost:0, stats:{condition:'Used'}, buffs:['Portable'], debuffs:['Damaged']
+});
 let invalidLoot=false;
 const server=createServer(async(req,res)=>{
   try{
     const name=decodeURIComponent(req.url.split('?')[0]);
-    if(invalidLoot&&name==='/data/loot_tables.json'){res.setHeader('Content-Type','application/json');res.end('{"invalid":true}');return;}
+    if(name==='/data/loot_tables.json'){
+      res.setHeader('Content-Type','application/json');
+      res.end(JSON.stringify(invalidLoot?{invalid:true}:viewerTables));return;
+    }
     const path=resolve(root,'.'+(name==='/'?'/index.html':name));
     if(relative(root,path).startsWith('..'))throw new Error('Outside web root');
     const body=await readFile(path);
-    res.setHeader('Content-Type',({'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css'})[extname(path)]||'application/octet-stream');res.end(body);
+    res.setHeader('Content-Type',({'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.png':'image/png'})[extname(path)]||'application/octet-stream');res.end(body);
   }catch{res.statusCode=404;res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -63,7 +73,7 @@ try{
         const report=await evaluate(`(()=>{const original=Math.random,values=${JSON.stringify(values)};Math.random=()=>values.shift()??0;document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));Math.random=original;return document.getElementById('loot-result').textContent;})()`);
         assert.ok(report.includes(expected.name),`${url}: missing ${category}: ${report}`);assert.ok(report.includes('Total haul weight:'));seen.add(category);start+=weight;
         const label=({junk:'Junk',tool:'Tool',money:'Money',parts:'Parts',medical:'Medical',mutant_parts:'Mutant Parts'})[category];
-        const check=await evaluate(`(async()=>{let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{text=value;}}});document.getElementById('copy-loot').click();await Promise.resolve();return {badges:Array.from(document.querySelectorAll('.category-badge'),e=>e.textContent),text};})()`);
+        const check=await evaluate(`(async()=>{let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{text=value;}}});document.getElementById('copy-loot').click();await Promise.resolve();return {badges:Array.from(document.querySelectorAll('#loot-result .category-badge'),e=>e.textContent),text};})()`);
         assert.ok(check.badges.length&&check.badges.every(b=>b===label),`${type}/${category} badge`);
         assert.ok(check.text.includes('['+label+']'),`${type}/${category} clipboard`);
       }
@@ -85,8 +95,63 @@ try{
       document.getElementById('copy-loot').click();await Promise.resolve();return text;
     })()`);
     assert.match(copied,/PDA RECOVERY/);assert.match(copied,/Total haul weight: .* kg/);assert.match(copied,/× Zombie hand/);
+    for(const [width,height] of [[1240,820],[360,640]]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+      const layout=await evaluate(`(()=>{
+        const device=document.querySelector('.device'),before=device.getBoundingClientRect().height;
+        document.getElementById('tab-roster').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+        const list=document.getElementById('item-list');
+        list.scrollTop=100;
+        return {outer:document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth,
+          height:device.getBoundingClientRect().height, before, scrolling:list.scrollTop>0,
+          groups:list.querySelectorAll('.item-group').length, active:document.activeElement.id,
+          cards:list.querySelectorAll('.item-card').length};
+      })()`);
+      assert.equal(layout.outer,false);
+      assert.equal(layout.height,layout.before);
+      assert.ok(layout.scrolling);
+      assert.equal(layout.groups,6);
+      assert.equal(layout.cards,Object.values(tables.items).flat().length);
+      assert.equal(layout.active,'tab-items');
+      await evaluate("document.getElementById('tab-loot').click()");
+    }
+    await call('Emulation.clearDeviceMetricsOverride');
+    const item=await evaluate(`(async()=>{
+      document.getElementById('tab-items').click();
+      const category=document.getElementById('item-category'),search=document.getElementById('item-search');
+      category.value='medical';category.dispatchEvent(new Event('change'));
+      const medical=document.querySelector('#item-list .item-group h2').textContent;
+      search.value='nokia';search.dispatchEvent(new Event('input'));
+      const empty=document.querySelector('#item-list .item-empty')?.textContent;
+      category.value='junk';category.dispatchEvent(new Event('change'));
+      const card=document.querySelector('#item-list .item-card'),img=card.querySelector('img');
+      img.loading='eager';await img.decode();
+      const imageWidth=img.naturalWidth;
+      const name=card.querySelector('h3').textContent;
+      const placeholder=card.querySelector('.item-placeholder');
+      const details=Array.from(card.querySelectorAll('dt,dd'),element=>element.textContent);
+      img.dispatchEvent(new Event('error'));
+      const brokenFallback=!img.isConnected&&!placeholder.hidden;
+      const unassigned=${JSON.stringify(unassigned || null)};
+      let missingFallback;
+      if(unassigned){
+        category.value=unassigned.category;search.value=unassigned.id;search.dispatchEvent(new Event('input'));
+        const visual=document.querySelector('#item-list .item-visual');
+        missingFallback=Boolean(visual?.querySelector('.item-placeholder:not([hidden])')&&!visual.querySelector('img'));
+      }
+      return {medical,empty,imageWidth,name,details,brokenFallback,missingFallback};
+    })()`);
+    assert.equal(item.medical,'Medical');
+    assert.equal(item.empty,'No items match your filters.');
+    assert.equal(item.name,'Nokia 3310');
+    assert.ok(item.imageWidth>0);
+    assert.ok(item.brokenFallback);
+    if(unassigned)assert.ok(item.missingFallback);
+    if(url.startsWith('http:')){
+      for(const text of ['Test description','0','Condition: Used','Portable','Damaged'])assert.ok(item.details.includes(text));
+    }
     assert.deepEqual(errors,[]);
-    console.log(`${url}: all 6 categories, all 17 species, zero console errors`);
+    console.log(`${url}: loot categories and species, Item viewer filters and icons, desktop and mobile shell, zero console errors`);
   }
   invalidLoot=true;
   await call('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});

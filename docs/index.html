@@ -19,6 +19,7 @@
         <button role="tab" aria-selected="true" aria-controls="loot" id="tab-loot" tabindex="0"><span>01</span> Loot &amp; Skinning</button>
         <button role="tab" aria-selected="false" aria-controls="dice" id="tab-dice" tabindex="-1"><span>02</span> Dice &amp; Checks</button>
         <button role="tab" aria-selected="false" aria-controls="roster" id="tab-roster" tabindex="-1"><span>03</span> Stalker Roster</button>
+        <button role="tab" aria-selected="false" aria-controls="items" id="tab-items" tabindex="-1"><span>04</span> Item viewer</button>
       </nav>
       <div class="workspace">
         <section id="loot" role="tabpanel" aria-labelledby="tab-loot">
@@ -84,6 +85,15 @@
         <section id="roster" role="tabpanel" aria-labelledby="tab-roster" hidden>
           <div class="page-heading"><div><p class="eyebrow">STALKER DATABASE / FIELD CONTACTS</p><h1>Stalker roster</h1><p>Every callsign has a story. Most end here.</p></div><span class="tag">LOCAL SCRATCHPAD</span></div>
           <div class="two-column"><div class="roster-stack"><div class="panel"><div class="panel-bar"><h2>Contact profile</h2></div><div id="npc-card" class="panel-body"></div></div><div class="panel scratchpad"><div class="panel-bar"><h2>Pinned contacts</h2><span id="pin-count"></span></div><div id="pinned-npcs" class="panel-body"></div></div></div><div class="panel"><div class="panel-bar"><h2>Find a stalker</h2></div><div class="panel-body"><label for="npc-faction">FACTION</label><select id="npc-faction" class="faction-select"></select><button id="generate-npc" class="primary full">+ &nbsp; Generate Stalker</button><p class="hint">Pin useful contacts to this browser’s scratchpad. Generated profiles are fictional session prompts.</p><small id="names-source"></small></div></div></div>
+        </section>
+        <section id="items" role="tabpanel" aria-labelledby="tab-items" hidden>
+          <div class="page-heading"><div><h1>Item viewer</h1></div></div>
+          <div class="item-filters">
+            <div><label for="item-search">ITEM NAME OR ID</label><input id="item-search" type="search" placeholder="e.g. bandage"></div>
+            <div><label for="item-category">CATEGORY</label><select id="item-category"><option value="">All categories</option></select></div>
+          </div>
+          <p id="item-count" class="item-count" role="status"></p>
+          <div id="item-list" class="item-list" tabindex="0" role="region" aria-label="Item results"></div>
         </section>
       </div>
       <footer class="statusbar"><span><i class="pda-power" aria-hidden="true"></i> PDA LINK ESTABLISHED</span><span id="data-status">INITIALIZING DATA</span><span>PRIVATE PvE NETWORK</span></footer>

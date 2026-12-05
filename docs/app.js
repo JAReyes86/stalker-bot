@@ -1,5 +1,6 @@
 import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, rarityLabel, categoryLabel, kg} from './loot.js';
-import {bundledLoot} from './loot-fallback.js';
+import {bundledLoot, bundledItemIcons} from './loot-fallback.js';
+import {initItemViewer, validItemIcons} from './item-viewer.js';
 import {initPdaFeedback} from './pda-feedback.js';
 import {factions, sampleNames} from './sample-data.js';
 import {pick, rollDice, penetration, artifactHunt, encounterCheck, generateLoot} from './engine.js';
@@ -25,7 +26,7 @@ async function copy(text) {
 const zoneTime = date => new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Kyiv'}).format(date);
 function clock(){ $('clock').textContent=zoneTime(new Date()); $('clock').title='Zone clock · Europe/Kyiv · live real time'; }
 clock();setInterval(clock,1000);
-const titles={loot:'FIELD RECOVERY',dice:'TACTICAL UTILITIES',roster:'STALKER DATABASE'};
+const titles={loot:'FIELD RECOVERY',dice:'TACTICAL UTILITIES',roster:'STALKER DATABASE',items:'ITEM VIEWER'};
 const tabs=[...document.querySelectorAll('[role=tab]')];
 function activate(tab){if(tab.getAttribute('aria-selected')!=='true')pdaFeedback('tab');for(const t of tabs){const active=t===tab;t.setAttribute('aria-selected',active);t.tabIndex=active?0:-1;$(t.getAttribute('aria-controls')).hidden=!active;}$('active-title').textContent=titles[tab.getAttribute('aria-controls')];}
 tabs.forEach((tab,index)=>{tab.addEventListener('click',()=>activate(tab));tab.addEventListener('keydown',event=>{let next;if(event.key==='ArrowRight')next=(index+1)%tabs.length;if(event.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;if(event.key==='Home')next=0;if(event.key==='End')next=tabs.length-1;if(next!==undefined){event.preventDefault();activate(tabs[next]);tabs[next].focus();}});});
@@ -53,13 +54,17 @@ async function loadLoot(){
 }
 // A manifest gives hosts without directory listings an explicit, reliable data location.
 async function loadData(){
-  if(location.protocol==='file:')return {names:{data:sampleNames,sample:true},loot:{data:bundledLoot,sample:true},catalog:{data:{},sample:true}};
+  if(location.protocol==='file:')return {names:{data:sampleNames,sample:true},loot:{data:bundledLoot,sample:true},catalog:{data:{},sample:true},icons:{data:bundledItemIcons}};
   let manifest=null;try{const r=await fetch('./data-manifest.json',{cache:'no-store'});if(r.ok)manifest=await r.json();}catch{}
   async function get(file,fallback,validate){if(manifest?.files?.includes(file)){try{const r=await fetch(new URL(`data/${file}`,location.href),{cache:'no-store'});const d=await r.json();if(r.ok&&validate(d))return {data:d,sample:false};}catch{}return {data:fallback,sample:true};}if(manifest)return {data:fallback,sample:true};return load(file,fallback,validate);}
-  const [names,loot,catalog]=await Promise.all([get('npc_names.json',sampleNames,validNames),loadLoot(),get('items.json',{},validCatalog)]);
-  return {names,loot,catalog};
+  const [names,loot,catalog,icons]=await Promise.all([
+    get('npc_names.json',sampleNames,validNames),loadLoot(),get('items.json',{},validCatalog),
+    manifest?.files?.includes('item_icons.json') ? get('item_icons.json',bundledItemIcons,validItemIcons) : {data:bundledItemIcons}
+  ]);
+  return {names,loot,catalog,icons};
 }
 const data=await loadData();
+initItemViewer(data.loot.data.items,data.icons.data);
 const catalog=Object.fromEntries(Object.entries(data.catalog.data).flatMap(([category,items])=>Object.entries(items).map(([key,value])=>[`${category}:${key}`,value])));
 $('names-source').textContent=data.names.sample?'Bundled faction name samples':'Imported faction name pools';
 $('loot-source-status').textContent=data.loot.sample?'Bundled loot tables (offline fallback)':'Loaded data/loot_tables.json';
