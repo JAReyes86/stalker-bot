@@ -37,6 +37,7 @@ DISCORD_TOKEN=your_discord_bot_token
 GUILD_ID=your_numeric_server_id
 PDA_DISPATCH_MIN_SECONDS=10
 PDA_DISPATCH_MAX_SECONDS=1200
+#1200 = 20 IRL minutes
 PDA_REPLY_MIN_SECONDS=2
 PDA_REPLY_MAX_SECONDS=4
 # Optional: a webhook belonging to your desired newsfeed channel
