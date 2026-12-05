@@ -22,9 +22,12 @@ function finishBoot(event) {
   clearTimeout(bootTimer);
   document.removeEventListener('pointerdown', finishBoot, true);
   document.removeEventListener('keydown', finishBoot, true);
-  pdaFeedback('boot');
+  pdaFeedback.boot();
   boot.classList.add('is-fading');
-  setTimeout(() => { boot.hidden = true; }, 350);
+  boot.parentElement.classList.add('boot-ready');
+  const hide = () => { boot.hidden = true; };
+  boot.addEventListener('transitionend', event => { if (event.target === boot && event.propertyName === 'opacity') hide(); }, {once: true});
+  setTimeout(hide, 850);
 }
 document.addEventListener('pointerdown', finishBoot, true);
 document.addEventListener('keydown', finishBoot, true);

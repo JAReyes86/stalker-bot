@@ -96,3 +96,30 @@ test('the first keyboard action waits for resume, and blur discards pending audi
   finishResume(); await Promise.resolve();
   assert.equal(sources.length, 4);
 });
+
+
+test('boot retries blocked autoplay on a gesture, uses a limiter, and respects mute', async () => {
+  const {host,sources} = environment();
+  let attempts = 0, limiter;
+  host.AudioContext.prototype.createDynamicsCompressor = () => limiter = {
+    threshold:{}, knee:{}, ratio:{}, attack:{}, release:{}, connect(){}
+  };
+  host.AudioContext.prototype.resume = function () {
+    attempts++;
+    if (attempts === 1) return Promise.reject(new Error('NotAllowedError'));
+    this.state = 'running'; return Promise.resolve();
+  };
+  const audio = new PdaAudio(host);
+  audio.requestBoot();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sources.length, 0);
+  assert.equal(audio.bootPending, true);
+  audio.unlock();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sources.length, 5);
+  assert.equal(audio.bootPending, false);
+  assert.equal(limiter.ratio.value, 12);
+  audio.setEnabled(false);
+  audio.requestBoot(); audio.unlock();
+  assert.equal(sources.length, 5);
+});

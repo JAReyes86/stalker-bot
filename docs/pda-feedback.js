@@ -33,6 +33,7 @@ export function initPdaFeedback(doc = document, win = window) {
   const unlock = event => { if (event.isTrusted && active()) audio.unlock(); };
   doc.addEventListener('pointerdown', unlock, true);
   doc.addEventListener('keydown', unlock, true);
+  doc.addEventListener('touchstart', unlock, true);
   doc.addEventListener('visibilitychange', sync);
   win.addEventListener('focus', sync);
   win.addEventListener('blur', sync);
@@ -54,5 +55,6 @@ export function initPdaFeedback(doc = document, win = window) {
   doc.addEventListener('change', event => { if (event.target.matches('select')) feedback(); });
   sync();
   renderToggle();
+  feedback.boot = () => audio.requestBoot();
   return feedback;
 }

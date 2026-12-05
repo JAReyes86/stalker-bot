@@ -63,7 +63,7 @@ try{
     assert.equal(await evaluate("document.getElementById('loot-type').options.length"),3);
     const startup=await evaluate(`(()=>{const b=document.getElementById('pda-boot'),s=document.querySelector('.screen'),r=b.getBoundingClientRect(),sr=s.getBoundingClientRect();return {visible:!b.hidden,quote:document.getElementById('boot-quote').textContent,inside:r.left>=sr.left&&r.right<=sr.right&&r.top>=sr.top&&r.bottom<=sr.bottom,scroll:document.documentElement.scrollHeight>innerHeight};})()`);
     assert.ok(startup.visible && startup.quote && startup.inside && !startup.scroll, JSON.stringify(startup));
-    await new Promise(r=>setTimeout(r,2300));
+    await new Promise(r=>setTimeout(r,2800));
     assert.equal(await evaluate("document.getElementById('pda-boot').hidden"),true);
 
     const seen=new Set();
