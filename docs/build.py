@@ -6,7 +6,7 @@ import shutil
 WEB = Path(__file__).resolve().parent
 OUT = WEB.parent / "dist"
 OUT.mkdir(exist_ok=True)
-for name in ("index.html", "styles.css", "app.js", "engine.js", "sample-data.js"):
+for name in ("index.html", "styles.css", "app.js", "pda-audio.js", "pda-feedback.js", "engine.js", "sample-data.js"):
     shutil.copyfile(WEB / name, OUT / name)
 (OUT / "data").mkdir(exist_ok=True)
 files = []

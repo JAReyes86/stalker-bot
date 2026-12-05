@@ -20,6 +20,24 @@
 .latest-roll small{display:block;font-size:11px}
 .roll-log,.panel-body,.roster-stack{scrollbar-width:thin;scrollbar-color:#515b42 #151915;overscroll-behavior:contain}
 input[readonly]{color:var(--muted)}
+/* Hardware feedback changes light only, never shell or control dimensions. */
+.pda-power{transition:opacity .35s,box-shadow .35s;box-shadow:0 0 7px #8caa6160}
+.led.pda-power{box-shadow:0 0 8px #8caa6170,0 0 0 3px #131613}
+.device[data-power=standby] .pda-power{animation:pda-standby 3s ease-in-out infinite}
+.pda-activity .led.amber{animation:pda-data .22s linear}
+.pda-activity .signal{animation:pda-signal .22s linear}
+.sfx-toggle{flex:none;width:62px;padding:5px 4px;font-size:9px;letter-spacing:.4px;color:#b3bf9f;background:#171c17;border-color:#48513e}
+.sfx-toggle[aria-pressed=false]{color:#828b79;border-color:#343c30}
+.system-status{gap:12px}
+@keyframes pda-standby{0%,100%{opacity:.25}50%{opacity:.5}}
+@keyframes pda-data{0%,40%,75%{background:#e5bd69;box-shadow:0 0 10px #d5aa55b0,0 0 0 3px #131613}22%,60%,100%{background:#87713f;box-shadow:0 0 2px #b18e4830,0 0 0 3px #131613}}
+@keyframes pda-signal{0%,40%,75%{color:#d4e7a6;text-shadow:0 0 6px #a1c76b}22%,60%,100%{color:#879775;text-shadow:none}}
+@media(prefers-reduced-motion:reduce){
+  .device[data-power=standby] .pda-power{animation:none;opacity:.35}
+  .pda-activity .led.amber{animation:none;background:#e5bd69;box-shadow:0 0 8px #d5aa5580,0 0 0 3px #131613}
+  .pda-activity .signal{animation:none;color:#d4e7a6}
+}
+@media(max-width:420px){.system-status{gap:8px}.system-status .battery{display:none}.topbar{padding:0 9px}.section-title{letter-spacing:0}.section-title>span{margin-left:3px}}
 @media(max-width:780px){
   .two-column{grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:12px}
   #dice .two-column{grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}

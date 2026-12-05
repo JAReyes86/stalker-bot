@@ -12,9 +12,9 @@
   <div class="outside-label"><span>STALKERWEB</span><span>PERSONAL DIGITAL ASSISTANT / FIELD TERMINAL</span><span>VER. 1.0</span></div>
   <main class="device">
     <div class="screw tl"></div><div class="screw tr"></div><div class="screw bl"></div><div class="screw br"></div>
-    <aside class="bezel" aria-hidden="true"><div class="brand">ПДА</div><div class="led green"></div><small>PWR</small><div class="led amber"></div><small>NET</small><div class="led red"></div><small>ERR</small><div class="grip"></div><span class="serial">S.W. / 1986</span></aside>
+    <aside class="bezel" aria-hidden="true"><div class="brand">ПДА</div><div class="led green pda-power"></div><small>PWR</small><div class="led amber" data-pda-activity></div><small>NET</small><div class="led red"></div><small>ERR</small><div class="grip"></div><span class="serial">S.W. / 1986</span></aside>
     <div class="screen">
-      <header class="topbar"><div class="section-title">◈ <span id="active-title">FIELD RECOVERY</span></div><div class="system-status"><span class="signal">▂▄▆█</span><span class="battery" aria-label="Battery indicator, decorative">▰▰▰</span><time id="clock"></time></div></header>
+      <header class="topbar"><div class="section-title">◈ <span id="active-title">FIELD RECOVERY</span></div><div class="system-status"><button type="button" id="sfx-toggle" class="sfx-toggle" aria-label="PDA sound effects" aria-pressed="true">SFX ON</button><span class="signal" data-pda-activity aria-hidden="true">▂▄▆█</span><span class="battery" aria-label="Battery indicator, decorative">▰▰▰</span><time id="clock"></time></div></header>
       <nav role="tablist" aria-label="PDA modules">
         <button role="tab" aria-selected="true" aria-controls="loot" id="tab-loot" tabindex="0"><span>01</span> Loot &amp; Skinning</button>
         <button role="tab" aria-selected="false" aria-controls="dice" id="tab-dice" tabindex="-1"><span>02</span> Dice &amp; Checks</button>
@@ -86,7 +86,7 @@
           <div class="two-column"><div class="roster-stack"><div class="panel"><div class="panel-bar"><h2>Contact profile</h2></div><div id="npc-card" class="panel-body"></div></div><div class="panel scratchpad"><div class="panel-bar"><h2>Pinned contacts</h2><span id="pin-count"></span></div><div id="pinned-npcs" class="panel-body"></div></div></div><div class="panel"><div class="panel-bar"><h2>Find a stalker</h2></div><div class="panel-body"><label for="npc-faction">FACTION</label><select id="npc-faction" class="faction-select"></select><button id="generate-npc" class="primary full">+ &nbsp; Generate Stalker</button><p class="hint">Pin useful contacts to this browser’s scratchpad. Generated profiles are fictional session prompts.</p><small id="names-source"></small></div></div></div>
         </section>
       </div>
-      <footer class="statusbar"><span><i></i> PDA LINK ESTABLISHED</span><span id="data-status">INITIALIZING DATA</span><span>PRIVATE PvE NETWORK</span></footer>
+      <footer class="statusbar"><span><i class="pda-power" aria-hidden="true"></i> PDA LINK ESTABLISHED</span><span id="data-status">INITIALIZING DATA</span><span>PRIVATE PvE NETWORK</span></footer>
     </div>
     <div class="right-bezel" aria-hidden="true"><span>STALKER</span><div class="hardware-button"></div></div>
   </main>

@@ -52,6 +52,8 @@ Optional `condition` and `notes` strings on drops/items display verbatim; otherw
 
 Generated drops and unpinned NPCs are temporary. Only the last 100 dice/check entries and up to 50 pinned NPCs are saved in this browser's localStorage, with separate versioned keys. No synchronization or network writes. Storage failures leave the session usable and show a notice. Clear Log deletes only roll history; contacts have individual Remove buttons. Clipboard buttons use the browser clipboard API with a manual fallback.
 
+The bezel PWR and footer link lights glow while the page is visible and focused, and pulse dimly in standby. NET and header signal lights flicker for 220 ms on actions. Reduced-motion preferences replace pulsing/flicker with steady light changes. These are local UI indicators, not network connectivity measurements. The header SFX toggle defaults on and saves its preference separately in `stalkerweb.sfx.v1`. Quiet relay chirps, mechanical clicks and generation rattles use native Web Audio synthesis with no downloaded audio. Audio unlocks on a pointer or keyboard gesture; muting or leaving the page stops pending sounds. Browsers without audio or storage remain usable.
+
 Dice supports `NdX±M` (1–100 dice, 2–100000 sides, combined modifier ±10000). Skill checks use d20 + modifier ≥ DC. Armor checks reproduce only `combat.py`'s PEN − BR classification: ≥0 full (100%), −1…−15 partial (50%), −16…−30 deflect (15%), below −30 ricochet (0%). These percentages precede any plate effects resolved by the GM.
 
 
