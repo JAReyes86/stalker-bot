@@ -20,6 +20,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 import pda
+from newsfeed import Newsfeed
 
 log = logging.getLogger(__name__)
 
@@ -28,18 +29,6 @@ DEFAULT_STATE: dict[str, Any] = {"day": 1, "hour": 12, "minute": 0, "channel_id"
 
 # Testing: set CLOCK_TEST_MINUTES=1 in .env to tick every minute instead of every 2-4 hours.
 TEST_INTERVAL_MINUTES = float(os.getenv("CLOCK_TEST_MINUTES", "0") or 0)
-
-# Optional atmospheric lines appended to each dispatch (CUSTOMIZE ME).
-FLAVOR = [
-    "Static on the band. Stay off the open ground.",
-    "Emission forecast: unconfirmed. Don't count on it.",
-    "Loners report mutant movement near the old farm.",
-    "Anomaly fields shifting east of the railway embankment.",
-    "Military patrols spotted. Keep your heads down.",
-    "Bloodsucker sign near the underpass. Travel in pairs.",
-    "Rain moving in. Detectors may misread.",
-]
-
 
 # ---------------------------------------------------------------------------
 # State helpers
@@ -113,6 +102,14 @@ def time_phase(hour: int) -> str:
 class ClockCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self.newsfeed = Newsfeed()
+        self.webhook = None
+        webhook_url = os.getenv("PDA_WEBHOOK_URL", "").strip()
+        if webhook_url:
+            try:
+                self.webhook = discord.Webhook.from_url(webhook_url, client=bot)
+            except ValueError:
+                log.warning("Invalid PDA_WEBHOOK_URL; using bot channel posting.")
         self.state = load_state()
         self.lock = asyncio.Lock()
         self._first_run = True
@@ -124,22 +121,39 @@ class ClockCog(commands.Cog):
         self.clock_loop.cancel()
 
     # -- dispatch --------------------------------------------------------
-    def build_embed(self, header: str = "PDA // ZONE DISPATCH") -> discord.Embed:
+    def build_embed(self, header: str = "PDA // ZONE DISPATCH", *,
+                    transmission: tuple[str, str] | None = None) -> discord.Embed:
         s = self.state
-        return pda.embed(
+        speaker, chatter = transmission or self.newsfeed.transmission()
+        result = pda.embed(
             header.removeprefix("PDA // "),
             description=(
                 f"**Zone time:** `{s['hour']:02d}:{s['minute']:02d}`\n"
                 f"**Day:** `{s['day']}`\n\n"
-                f"*{time_phase(s['hour'])}*\n> {random.choice(FLAVOR)}"
+                f"*{time_phase(s['hour'])}*\n" + "\n".join("> " + pda.text(line) for line in chatter.splitlines())
             ),
         )
+
+        result.description = result.description[:4096]
+        result.set_author(name=speaker[:256])
+        return result
 
     async def cog_app_command_error(self, interaction, error):
         await pda.command_error(interaction, error)
 
     async def post_dispatch(self, header: str = "PDA // ZONE DISPATCH") -> bool:
-        """Post to the newsfeed channel. Returns True on success."""
+        """Send the same dispatch through a webhook, falling back to the bot channel."""
+        transmission = self.newsfeed.transmission()
+        message = self.build_embed(header, transmission=transmission)
+        if self.webhook is not None:
+            try:
+                await self.webhook.send(embed=message, username=transmission[0][:80],
+                                        allowed_mentions=discord.AllowedMentions.none(), wait=True)
+                return True
+            except Exception:
+                # Delivery must not stop time progression, including transport errors.
+                # Do not log webhook exceptions: their URLs contain credentials.
+                log.warning("PDA webhook delivery failed; trying the configured bot channel.")
         channel_id = self.state.get("channel_id")
         if not channel_id:
             log.warning("No newsfeed channel set; use /setchannel.")
@@ -148,7 +162,7 @@ class ClockCog(commands.Cog):
         try:
             if channel is None:
                 channel = await self.bot.fetch_channel(channel_id)
-            await channel.send(embed=self.build_embed(header))  # type: ignore[union-attr]
+            await channel.send(embed=message, allowed_mentions=discord.AllowedMentions.none())  # type: ignore[union-attr]
             return True
         except (discord.HTTPException, AttributeError) as exc:
             log.error("Could not post to channel %s: %s", channel_id, exc)
@@ -179,6 +193,13 @@ class ClockCog(commands.Cog):
     @clock_loop.error
     async def clock_loop_error(self, exc: BaseException) -> None:
         log.exception("Clock loop error", exc_info=exc)
+
+    @app_commands.command(name="zonetime", description="Show the current Zone clock and automatic tick status.")
+    async def zonetime(self, interaction: discord.Interaction) -> None:
+        s = self.state
+        await pda.send(interaction, pda.embed("ZONE CLOCK",
+            pda.line("Zone time", f"{s['hour']:02d}:{s['minute']:02d}") + "\n" + pda.line("Day", s['day']),
+            status="PAUSED" if s["paused"] else "RUNNING"))
 
     # -- GM commands -------------------------------------------------------
     @app_commands.command(name="setchannel", description="GM: set the #pda-newsfeed channel.")

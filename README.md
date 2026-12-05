@@ -1,223 +1,114 @@
-# StalkerBot: S.T.A.L.K.E.R. Roleplay System Automation Bot
+# StalkerWeb and StalkerBot
 
-A modular Python Discord bot for a S.T.A.L.K.E.R. tabletop RPG server. StalkerBot
-tracks individual characters, persistent inventories, and d20-based actions through
-PDA-styled slash commands.
+Two independent parts support the S.T.A.L.K.E.R. tabletop game:
 
-## StalkerWeb PDA
+- **StalkerWeb (`docs/`)** is the static GitHub Pages app for interactive tabletop tools: looting and harvesting, dice rolls and checks, armor/penetration calculations, NPC generation, and local PDA messages. Tabletop interaction belongs here.
+- **StalkerBot (`bot.py`)** is a lightweight Discord daemon that advances the campaign Zone clock and posts automated ambient chatter to `#pda-newsfeed`. It has no combat, attack, loot, character, inventory, or dice commands and needs no SQLite database.
 
-The companion static web app in [`web/`](web/README.md) provides dispatches, weighted
-loot and skinning, tabletop dice/checks, and a faction NPC scratchpad. Preview with
-`python -m http.server 8000 --bind 127.0.0.1` from this folder, then open
-`http://localhost:8000/web/`. See the web README for JSON schemas and free deployment.
+The browser's displayed clock is real time in Europe/Kyiv; the bot maintains its own persistent campaign day and hour. There is no live clock synchronization between the two apps.
 
-## Features
+## StalkerWeb
 
-- Zone clock with automatic PDA newsfeed dispatches.
-- Combat resolution for accuracy, penetration, damage, and armor wear.
-- Character registration and active-character switching.
-- Persistent SQLite inventories and character skinning modifiers.
-- Weighted loot from containers, dead stalkers, and mutant harvesting.
-- Per-user response visibility, private by default.
-
-## Quick start
-
-Requires Python 3.10+ and a Discord bot token. Invite the bot to your server with the
-`bot` and `applications.commands` scopes, and allow it to view channels, send messages,
-and embed links in the channels where it will be used. Privileged intents are not
-required.
-
-From the repository folder, create a virtual environment and install dependencies.
-
-**Windows PowerShell**
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-**macOS / Linux**
+For a local preview, run from the repository root:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-cp .env.example .env
+python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Edit `.env` with your bot token and server ID, then start the bot:
+Open [StalkerWeb locally](http://localhost:8000/docs/). The app runs entirely in the browser without the Discord daemon.
+
+For GitHub Pages, publish the repository's `docs/` directory from your deployment branch. The existing `docs/data-manifest.json` controls public datasets; deployments without imported pools use the bundled samples. For an explicitly packaged site, the existing `python docs/build.py` command copies assets and allowlisted root `data/*.json` files to `dist/`, which can be published as a Pages artifact. See [the web documentation](docs/README.md) for JSON contracts; older examples there use `web/`, now named `docs/`.
+
+## StalkerBot setup
+
+Use Python 3.10 or later. Invite the Discord bot with `bot` and `applications.commands` scopes and grant View Channel, Send Messages, and Embed Links in `#pda-newsfeed`. Privileged intents are unnecessary.
+
+```bash
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Create `.env` in the repository root (or copy `.env.example` if available):
+
+```dotenv
+DISCORD_TOKEN=your_discord_bot_token
+GUILD_ID=your_numeric_server_id
+CLOCK_TEST_MINUTES=0
+# Optional: a webhook belonging to your desired newsfeed channel
+PDA_WEBHOOK_URL=
+```
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | Yes | Bot login token |
+| `GUILD_ID` | Yes | Numeric server ID for slash-command registration |
+| `CLOCK_TEST_MINUTES` | No | Omitted/`0`: randomized 2–4 real hours per tick; positive number: test interval in minutes |
+| `PDA_WEBHOOK_URL` | No | Post dispatches through a Discord webhook using generated stalker usernames |
+
+Keep the token and webhook URL secret. `STALKERBOT_DB_PATH` is obsolete and ignored. Only `discord.py` and `python-dotenv` are direct runtime dependencies; both remain necessary.
+
+Start the daemon from the repository root:
 
 ```bash
 python bot.py
 ```
 
-Slash commands sync to the configured server on startup. Restart the bot after
-changing configuration or adding commands.
+On Wispbyte or another lightweight Python host, use that same startup command and install `requirements.txt`. Keep the source tree (including any shared `docs/data/` pools) together and persist the writable `data/` directory across restarts.
 
-| Variable | Required | Purpose |
+Slash commands sync to `GUILD_ID` on startup, replacing the old guild command list. Run `/setchannel` to select `#pda-newsfeed`, including when using a webhook so channel fallback is available. A webhook posts to its own configured Discord channel; select a webhook for the same newsfeed. Webhook mode still requires the bot token and guild ID for clock commands. Invalid webhook configuration or delivery failures fall back to bot channel posting.
+
+| Command | Purpose | Default access |
 | --- | --- | --- |
-| `DISCORD_TOKEN` | Yes | Your Discord bot token; keep it secret |
-| `GUILD_ID` | Yes | Numeric Discord server ID for command registration |
-| `CLOCK_TEST_MINUTES` | No | `0` or omitted: normal timing; positive values: testing interval in minutes |
-| `STALKERBOT_DB_PATH` | No | SQLite path; defaults to `data/stalkerbot.sqlite3` beside the source code |
+| `/zonetime` | Show campaign day, time, and paused/running status | Everyone |
+| `/setchannel channel` | Select the bot's newsfeed channel | Manage Server |
+| `/settime day hour minute post` | Set campaign time, optionally broadcasting a correction | Manage Server |
+| `/advancetime hours post` | Advance time; broadcast by default | Manage Server |
+| `/pausetime` | Toggle automatic progression | Manage Server |
 
-Relative database overrides are resolved from the working directory. Run the bot
-from this repository folder for consistent paths.
+Command replies are private. Newsfeed posts are public and disable mentions. Discord administrators can configure command permissions.
 
-## Commands
+## Shared names and dialogue
 
-| Command | Purpose | Access |
-| --- | --- | --- |
-| `/character register name` | Create a character and make it active | Everyone |
-| `/character switch character_id` | Activate one of your characters | Owner |
-| `/character list` | List your characters and IDs | Owner |
-| `/character inventory` | Show your active character's inventory | Owner |
-| `/character skinning character_id modifier` | Set a skinning modifier from -20 to +20 | Manage Server |
-| `/loot container kind` | Roll a stash, crate, cache, or locker | Manage Server |
-| `/loot stalker` | Roll loot from a dead stalker | Manage Server |
-| `/loot mutant species` | Roll a skinning check and mutant parts | Manage Server |
-| `/attack` | Resolve a shot and armor wear | Everyone |
-| `/checkitem item` | Look up combat equipment | Everyone |
-| `/settings visibility` | Toggle or set response visibility | Everyone |
-| `/setchannel channel` | Configure the PDA newsfeed channel | GM default permissions |
-| `/settime`, `/advancetime`, `/pausetime` | Manage the Zone clock | GM default permissions |
+The bot reads each pool independently, preferring:
 
-Loot and skinning permissions are checked at execution. Clock commands use Discord's
-default Manage Server permissions, which server administrators can configure.
-Character names must contain 1–80 characters and be unique per owner in a server.
+1. `docs/data/npc_names.json` and `docs/data/pda_chatter.json`.
+2. The corresponding root `data/*.json` file when the preferred file is absent, unreadable, malformed, or invalid.
+3. Built-in ambient lines and a network speaker when no valid pool is available.
 
-Try these after starting the bot:
+This checkout currently has neither optional names nor chatter JSON files; built-in bot chatter remains usable. Once shared datasets are supplied, restart the bot to load them. To use identical pools on both sides, publish the same validated JSON through StalkerWeb's data manifest/build process. The bot does not write to `docs/` or generate those files.
 
-```text
-/character register name:Strelok
-/loot container kind:stash
-/loot stalker faction:military rank:veteran tier:3 preview:false
-/loot mutant species:boar
-/character inventory
-```
+The schemas match StalkerWeb:
 
-Loot commands default to `preview:true`. Set `preview:false` to roll and grant items.
-Granting after a preview makes a **new roll**; it does not claim the previewed result.
-Optional `target` selects another member's active character. Optional `character_id`
-selects a character owned by that target in the same server. Both default to the
-invoking user's active character when omitted.
+- Names: `{"factions": {"loner": {"first": ["Yuri"], "last": ["Volkov"]}, ...}}`. All twelve canonical faction keys are required: `loner`, `bandit`, `duty`, `freedom`, `military`, `merc`, `clear_sky`, `ecologists`, `monolith`, `renegade`, `sin`, `unisg`. Each faction needs nonempty first/last string arrays or a nonempty `monikers` array. First/last pairs take precedence. Components are at most 150 characters.
+- Chatter: `{"entries": [{"type": "dialogue", "faction": "loner", "text": "Stay frosty."}]}`. Entries use `news` or `dialogue`, a canonical faction, and nonblank text of at most 3000 characters. Speakers come from the entry's faction.
 
-## PDA styling and privacy
+Speakers appear in the dispatch embed in either delivery mode and become webhook usernames when enabled. Missing names fall back to the faction network name. Extra JSON metadata is ignored.
 
-Responses share the newsfeed's olive palette, `📟 PDA // <MODULE>` header, inline-code
-values, status quotes, and `S.T.A.L.K.E.R. network • stay frosty` footer.
+## Persistence and layout
 
-```text
-/settings visibility public:true
-/settings visibility public:false
-/settings visibility
-```
-
-`public:true` enables **Show UI to others**; `public:false` keeps responses ephemeral
-(**Only you can see this**). Omit `public` on `/settings visibility` to toggle the saved
-setting. The confirmation uses the new visibility.
-
-Preferences apply to the invoking Discord user across their characters and servers
-in this bot's database. A GM looting for another member uses the GM's preference.
-Character register/switch/list/inventory, all loot commands, `/attack`, and `/checkitem`
-accept a one-command `public` override without changing the saved preference:
-
-```text
-/character inventory public:false
-/loot container kind:stash public:true
-```
-
-Skinning and clock commands use the saved preference. Visibility changes affect new
-responses only. Scheduled dispatches and explicitly requested newsfeed posts always
-appear in the configured channel.
-
-## Loot rules and customization
-
-Seed definitions live in `data/loot_tables.json`. Combat equipment is imported from
-`data/items.json` using namespaced IDs such as `ammo:545_fmj` and `weapons:ak74`.
-
-- **Containers:** `stash`, `crate`, `cache`, and `locker`. A cache in `yantar` has a
-  seeded regional bonus.
-- **Dead stalkers:** the `corpse` source accepts optional faction, rank, region, and
-  tier filters. Seeded bonuses cover `bandit`, `military`, `veteran`, and exact tier `3`.
-- **Mutants:** `blind_dog`, `boar`, `flesh`, and `bloodsucker`. Harvesting succeeds when
-  `d20 + skinning modifier >= DC`; missing skill means +0. Seed DCs are 10, 12, 10,
-  and 16 respectively. Natural 1 and 20 have no automatic skill-check effect.
-
-Each matching pool rolls its inclusive draw-count range. Draws select entries by
-relative weight **with replacement**, then roll inclusive quantity ranges. Duplicate
-items aggregate. A missing/null `item_id` represents an empty draw.
-
-Filters use exact matches combined with AND; omitted conditions in a pool are
-wildcards. Incoming source keys and text filters are normalized to lowercase; use
-lowercase values in seed data. **All matching pools stack**, so base, faction, rank,
-and tier bonuses can all contribute. Tiers have no implicit ordering. Unknown
-filters still permit unconditional pools; unknown source keys return an error.
-The highest matched mutant DC gates the entire harvest with one check.
-
-Edit seed JSON before first startup, or edit SQLite rows for an existing campaign.
-Startup inserts missing seed rows while preserving existing database edits. Editing
-or removing an existing JSON entry does not update or delete its database row.
-Restart to insert newly added entries. Custom drops must reference existing item IDs;
-SQLite enforces weight, quantity, draw-count, and DC constraints. Empty matched pools
-fail without granting partial loot.
-
-Inventory grants and audit records commit together. Repeated delivery of the same
-Discord interaction returns its original result without granting items twice.
-New command invocations always make new rolls. Previews are audited without changing
-inventory.
-
-V1 leaves physical container/corpse depletion, currency, encumbrance, and per-item
-condition to GMs. Ammo quantities are individual rounds; supplies and parts are
-individual units. Gear is stored as item counts. Seed weights and harvesting DCs are
-house defaults to review for your campaign.
-
-## Project layout and persistence
+The bot creates `data/state.json` on first run with Day 1, 12:00. Each automatic tick advances one in-game hour, then attempts a dispatch. Ticks occur every 2–4 real hours with a new randomized interval each time. Restarts wait for the next interval without immediately advancing time. Pausing suspends automatic progression and chatter. State saves are atomic; missing/corrupt state resets to defaults. Back up this file on your host.
 
 | Path | Purpose |
 | --- | --- |
-| `bot.py` | Startup, extension loading, and guild command sync |
-| `cogs/` | Discord command and newsfeed integration |
-| `combat.py` | Combat calculations |
-| `loot.py` | Independent loot service and seed loading |
-| `database.py` | SQLite schema, connections, characters, and settings |
-| `pda.py` | Shared embeds, pagination, visibility, and error responses |
-| `data/items.json` | Tracked combat item definitions |
-| `data/loot_tables.json` | Tracked loot seed definitions |
-| `tests/` | Offline unit and integration tests |
+| `docs/` | StalkerWeb assets, browser tools and public data |
+| `bot.py` | Daemon startup and guild command synchronization |
+| `cogs/clock.py` | Clock persistence, scheduling, status/GM commands and delivery |
+| `newsfeed.py` | Shared JSON validation and speaker/dialogue selection |
+| `pda.py` | PDA styling and private command/error replies |
+| `data/state.json` | Runtime clock and configured channel (ignored by Git) |
+| `data/items.json`, `data/loot_tables.json` | Public tabletop datasets retained for StalkerWeb |
+| `tests/` | Offline daemon and JSON pool tests |
 
-SQLite initializes automatically. Tables are `characters`, `active_characters`,
-`character_skills`, `inventory`, `loot_items`, `loot_pools`, `loot_drops`, `loot_rolls`,
-and `user_settings`. Missing visibility settings default to private. Startup adds
-missing tables without clearing campaign data.
+Old SQLite files are no longer opened or modified. Existing local campaign databases are left on disk for archival purposes; no inventory/combat schema or queries remain in the daemon.
 
-The clock persists separately in `data/state.json`, which is created on first run.
-A fresh clock starts at Day 1, 12:00. Automatic ticks advance one in-game hour every
-2–4 real hours. Restarting does not immediately advance the clock.
-
-`.env`, SQLite files, clock state, virtual environments, logs, and local reference
-material are ignored by Git. Keep `.env.example` and JSON seed definitions tracked.
-Back up the runtime database and clock state separately; audit records currently have
-no automatic pruning. If a token was committed previously, rotate it—adding an ignore
-rule does not remove secrets from Git history.
-
-For new commands, use `pda.defer(interaction, public)` before slow work, followed by
-`pda.send(...)` or `pda.send_pages(...)`. The helper preserves the resolved visibility
-through followups and errors. Use `pda.PDAGroup` or delegate cog errors to
-`pda.command_error`. Channel broadcasts use `pda.embed(...)` with `channel.send`.
-The loot service accepts a stable `request_id` for retry protection outside Discord.
-
-## Tests
-
-Install dependencies, then run:
+## Verification
 
 ```bash
+python -m compileall -q bot.py cogs pda.py newsfeed.py
 python -m unittest discover -s tests -v
+node --test docs/tests/engine.test.js
 ```
 
-Tests use temporary SQLite databases and mocked Discord interactions. They cover
-combat math, loot weights and filters, harvesting, character isolation, persistence,
-rollback, replay protection, migrations, permissions, PDA styling, and visibility.
-They do not log in to Discord or modify live campaign state.
+Python tests cover clock state, atomic persistence, day rollover, restart/pause behavior, command registration, PDA formatting, shared JSON schemas and fallback paths, speaker selection, channel posting, and webhook success/failure. Discord sends are mocked; tests need no credentials and do not touch live clock state. The unchanged browser tests cover tabletop calculations and public JSON validation. No XML parser or XML-specific tests exist in this checkout.

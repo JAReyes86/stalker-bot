@@ -1,4 +1,4 @@
-"""Entry point for the S.T.A.L.K.E.R. TTRPG Discord bot."""
+"""Entry point for the Zone clock and automated PDA newsfeed daemon."""
 from __future__ import annotations
 
 import logging
@@ -9,7 +9,7 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 
-EXTENSIONS = ("cogs.settings", "cogs.clock", "cogs.combat", "cogs.loot")
+EXTENSIONS = ("cogs.clock",)
 
 log = logging.getLogger("stalker-bot")
 
