@@ -1,5 +1,4 @@
-// Category and item weights are independent relative probabilities. Rarity is
-// descriptive: multiplying by another rarity factor would distort table weights.
+// Multipliers are relative weights, applied only for selected source modifiers.
 export const rarityLabel = value => value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const categoryLabels = {junk:'Junk', tool:'Tool', money:'Money', parts:'Parts', medical:'Medical', mutant_parts:'Mutant Parts'};
 export const categoryLabel = value => categoryLabels[value] || (value ? rarityLabel(value) : 'Unknown');
@@ -25,20 +24,33 @@ function weighted(entries, random) {
   let ticket = random() * entries.reduce((sum, [, weight]) => sum + weight, 0);
   return (entries.find(([, weight]) => (ticket -= weight) < 0) || entries.at(-1))[0];
 }
+const factor = value => positive(value) ? value : 1;
+export function lootWeights(data, context) {
+  const source = data.sources[context.source_type];
+  const config = data.modifiers || {};
+  const modifiers = context.source_type === 'stash' ? [config.stash_tiers?.[context.stash_tier]] :
+    context.source_type === 'corpse' ? [config.corpse_tiers?.[context.tier], config.ranks?.[context.rank], config.factions?.[context.faction]] : [];
+  const active = modifiers.filter(m => m && typeof m === 'object');
+  const bonus = active.reduce((sum,m) => sum + (Number.isSafeInteger(m.roll_bonus) && m.roll_bonus >= 0 && m.roll_bonus <= 20 ? m.roll_bonus : 0),0);
+  const categories = Object.entries(source.category_weights).map(([key,weight]) => [key,active.reduce((w,m)=>w*factor(m.category_multipliers?.[key]),weight)]);
+  const itemWeight = item => active.reduce((w,m)=>w*factor(m.rarity_multipliers?.[item.rarity])*factor(m.item_multipliers?.[item.id]),item.weight);
+  return {bonus,categories,itemWeight};
+}
 export function generateCategoryLoot(data, context, searches, random = Math.random) {
   const source = data.sources[context.source_type];
   if (!source || !Number.isInteger(searches) || searches < 1 || searches > 20) throw new Error('Choose a valid source and 1–20 searches.');
   const species = context.source_key;
   if (context.source_type === 'mutant' && species !== 'all' && !mutantSpecies(data).includes(species)) throw new Error('Choose a mutant species.');
   const roll = (min, max) => Math.floor(random() * (max - min + 1)) + min;
+  const weights = lootWeights(data, context);
   const items = new Map();
   for (let search = 0; search < searches; search++) {
-    const count = roll(source.roll_count.min, source.roll_count.max);
+    const count = roll(source.roll_count.min, source.roll_count.max) + weights.bonus;
     for (let draw = 0; draw < count; draw++) {
-      const category = weighted(Object.entries(source.category_weights), random);
+      const category = weighted(weights.categories, random);
       const candidates = data.items[category].filter(item => category !== 'mutant_parts' || species === 'all' || !species || item.mutant === species);
       if (!candidates.length) throw new Error('No drops available for this species.');
-      const definition = weighted(candidates.map(item => [item, item.weight]), random);
+      const definition = weighted(candidates.map(item => [item, weights.itemWeight(item)]), random);
       const item = items.get(definition.id) || {...definition, category, quantity: 0};
       item.quantity += definition.amount ? roll(definition.amount.min, definition.amount.max) : 1;
       items.set(definition.id, item);

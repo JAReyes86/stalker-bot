@@ -1,10 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport} from '../loot.js';
+import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, lootWeights} from '../loot.js';
 import {bundledLoot} from '../loot-fallback.js';
 const tables=JSON.parse(readFileSync(new URL('../data/loot_tables.json',import.meta.url)));
 const sequence=(...values)=>()=>{assert.ok(values.length,'Unexpected random draw');return values.shift();};
+
+test('tiers and ranks increase draw counts and favor rare loot while faction boosts its patch',()=>{
+  const low=lootWeights(tables,{source_type:'corpse',tier:'1',rank:'novice'});
+  const high=lootWeights(tables,{source_type:'corpse',tier:'3',rank:'master',faction:'duty'});
+  const entry=(weights,key)=>weights.categories.find(([name])=>name===key)[1];
+  assert.ok(high.bonus>low.bonus);
+  assert.ok(entry(high,'medical')/entry(high,'junk')>entry(low,'medical')/entry(low,'junk'));
+  const common=tables.items.money.find(i=>i.id==='rubles_10'),rare=tables.items.money.find(i=>i.id==='rubles_1000');
+  assert.ok(high.itemWeight(rare)/high.itemWeight(common)>low.itemWeight(rare)/low.itemWeight(common));
+  const patch=tables.items.junk.find(i=>i.id==='patch_dolg');
+  const noFaction=lootWeights(tables,{source_type:'corpse',tier:'3',rank:'master'});
+  assert.equal(high.itemWeight(patch),noFaction.itemWeight(patch)*8);
+  assert.equal(high.itemWeight(tables.items.junk[0]),noFaction.itemWeight(tables.items.junk[0]));
+  assert.ok(lootWeights(tables,{source_type:'stash',stash_tier:'3'}).bonus>lootWeights(tables,{source_type:'stash',stash_tier:'1'}).bonus);
+  const missing=structuredClone(tables);delete missing.modifiers;
+  assert.equal(lootWeights(missing,{source_type:'corpse',rank:'master',tier:'3'}).itemWeight(patch),patch.weight);
+  assert.equal(lootWeights(missing,{source_type:'corpse',rank:'master',tier:'3'}).bonus,0);
+});
 
 test('published category tables and full offline fallback match and validate',()=>{
   assert.ok(validCategoryLoot(tables));assert.deepEqual(bundledLoot,tables);

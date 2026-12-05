@@ -54,8 +54,10 @@ try{
     const seen=new Set();
     for(const [type,source] of Object.entries(tables.sources)){
       await evaluate(`document.getElementById('loot-type').value=${JSON.stringify(type)};document.getElementById('loot-type').dispatchEvent(new Event('change'));`);
-      const total=Object.values(source.category_weights).reduce((a,b)=>a+b,0);let start=0;
-      for(const [category,weight] of Object.entries(source.category_weights)){
+      const mods=type==='stash'?[tables.modifiers.stash_tiers['1']]:type==='corpse'?[tables.modifiers.corpse_tiers['1'],tables.modifiers.ranks.novice]:[];
+      const categoryWeights=Object.fromEntries(Object.entries(source.category_weights).map(([key,value])=>[key,mods.reduce((w,m)=>w*(m.category_multipliers?.[key]??1),value)]));
+      const total=Object.values(categoryWeights).reduce((a,b)=>a+b,0);let start=0;
+      for(const [category,weight] of Object.entries(categoryWeights)){
         const expected=tables.items[category][0],ticket=(start+weight/2)/total;
         const values=[0,...Array.from({length:source.roll_count.min},()=>[ticket,0,...(expected.amount?[0]:[])]).flat()];
         const report=await evaluate(`(()=>{const original=Math.random,values=${JSON.stringify(values)};Math.random=()=>values.shift()??0;document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));Math.random=original;return document.getElementById('loot-result').textContent;})()`);
@@ -67,6 +69,11 @@ try{
       }
     }
     assert.equal(seen.size,6);
+    for(const [type,ids,expected] of [['corpse',['loot-faction','loot-rank','loot-tier'],['Duty','Master','Tier 3 (Elite / Gear)']],['stash',['stash-tier'],['Tier 3 (High-Value / Secure)']]]){
+      const value=await evaluate(`(async()=>{document.getElementById('loot-type').value=${JSON.stringify(type)};document.getElementById('loot-type').dispatchEvent(new Event('change'));const ids=${JSON.stringify(ids)},values=${JSON.stringify(type==='corpse'?['duty','master','3']:['3'])};ids.forEach((id,i)=>document.getElementById(id).value=values[i]);document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>text=v}});document.getElementById('copy-loot').click();await Promise.resolve();return {heading:document.querySelector('.report-heading').textContent,text,visible:ids.every(id=>document.getElementById(id).getClientRects().length>0),outer:document.documentElement.scrollHeight>innerHeight};})()`);
+      assert.ok(value.visible);assert.equal(value.outer,false);for(const label of expected){assert.ok(value.heading.includes(label));assert.ok(value.text.includes(label));}
+    }
+    await evaluate("document.getElementById('loot-type').value='mutant';document.getElementById('loot-type').dispatchEvent(new Event('change'))");
     const options=await evaluate("Array.from(document.getElementById('loot-source').options,o=>o.textContent)");
     assert.equal(options.length,18,JSON.stringify(options));assert.equal(options[0],'All Mutants');
     for(const species of options.slice(1)){

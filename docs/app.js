@@ -30,6 +30,8 @@ const tabs=[...document.querySelectorAll('[role=tab]')];
 function activate(tab){if(tab.getAttribute('aria-selected')!=='true')pdaFeedback('tab');for(const t of tabs){const active=t===tab;t.setAttribute('aria-selected',active);t.tabIndex=active?0:-1;$(t.getAttribute('aria-controls')).hidden=!active;}$('active-title').textContent=titles[tab.getAttribute('aria-controls')];}
 tabs.forEach((tab,index)=>{tab.addEventListener('click',()=>activate(tab));tab.addEventListener('keydown',event=>{let next;if(event.key==='ArrowRight')next=(index+1)%tabs.length;if(event.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;if(event.key==='Home')next=0;if(event.key==='End')next=tabs.length-1;if(next!==undefined){event.preventDefault();activate(tabs[next]);tabs[next].focus();}});});
 for(const select of document.querySelectorAll('.faction-select')) {if(select.dataset.all)select.add(new Option(select.dataset.all,''));for(const [key,name]of Object.entries(factions))select.add(new Option(name,key));}
+$('loot-faction').querySelector('option[value=unisg]')?.remove();
+for(const [key,label] of [['merc','Mercenary'],['ecologists','Ecologist']])$('loot-faction').querySelector(`option[value="${key}"]`).textContent=label;
 
 const nonemptyStrings = a => Array.isArray(a)&&a.length>0&&a.every(v=>safeString(v,150)&&v.trim());
 function validNames(d){return d?.factions&&Object.keys(factions).every(f=>{const p=d.factions[f];return p&&((nonemptyStrings(p.first)&&nonemptyStrings(p.last))||nonemptyStrings(p.monikers));});}
@@ -73,12 +75,13 @@ function sources(){
     const options=type==='mutant'?[['all','All Mutants'],...mutantSpecies(data.loot.data).map(s=>[s,s])]:[[type,typeLabels[type]]];
     for(const [value,label] of options)select.add(new Option(label,value));
   }else for(const key of new Set(data.loot.data.pools.filter(p=>p.source_type===type).map(p=>p.source_key)))select.add(new Option(human(key),key));
-  $('corpse-fields').hidden=categoryLoot||type!=='stalker';
+  $('corpse-fields').hidden=type!==(categoryLoot?'corpse':'stalker');
+  $('stash-fields').hidden=!categoryLoot||type!=='stash';
   $('loot-skill').closest('div').hidden=categoryLoot;
   $('loot-skill').disabled=categoryLoot||type!=='mutant';
   $('loot-region').hidden=categoryLoot;
   document.querySelector('label[for="loot-region"]').hidden=categoryLoot;
-  $('loot-rules').textContent=categoryLoot?'Each search uses the source’s roll count, then weighted categories and items. Skinning draws only from the selected species.':'Matching base, faction, rank, region and tier pools stack. Skinning: d20 + modifier ≥ harvest DC.';
+  $('loot-rules').textContent=categoryLoot?'Rank and tier shift the number and quality of drops. Faction favors its patch; skinning draws from the selected species.':'Matching base, faction, rank, region and tier pools stack. Skinning: d20 + modifier ≥ harvest DC.';
 }
 $('loot-type').addEventListener('change',sources);sources();
 $('loot-form').addEventListener('submit',e=>{
@@ -86,10 +89,13 @@ $('loot-form').addEventListener('submit',e=>{
   try{
     const context={source_type:$('loot-type').value,source_key:$('loot-source').value,region:$('loot-region').value.trim().toLowerCase()};
     if(context.source_type==='stalker')Object.assign(context,{faction:$('loot-faction').value,rank:$('loot-rank').value,tier:Number($('loot-tier').value)||null});
+    if(context.source_type==='corpse')Object.assign(context,{faction:$('loot-faction').value,rank:$('loot-rank').value,tier:$('loot-tier').value});
+    if(context.source_type==='stash')context.stash_tier=$('stash-tier').value;
     const count=Number($('loot-count').value),skill=Number($('loot-skill').value);
     if(!Number.isInteger(count)||count<1||count>20||!Number.isInteger(skill)||Math.abs(skill)>20)throw new Error('Use 1–20 searches and a skinning modifier from −20 to +20.');
     const report=categoryLoot?generateCategoryLoot(data.loot.data,context,count):generateLoot(data.loot.data,catalog,context,count,skill);
-    const heading=`${$('loot-source').selectedOptions[0].textContent} · ${count} search${count===1?'':'es'}`;
+    const details=context.source_type==='corpse'?[$('loot-faction').selectedOptions[0].textContent,$('loot-rank').selectedOptions[0].textContent,$('loot-tier').selectedOptions[0].textContent]:context.source_type==='stash'?[$('stash-tier').selectedOptions[0].textContent]:[];
+    const heading=[ $('loot-source').selectedOptions[0].textContent, ...details, `${count} search${count===1?'':'es'}` ].join(' · ');
     state.lootText=formatLootReport(heading,report);
     const result=$('loot-result');result.replaceChildren(make('h3','report-heading',heading));
     if(Number.isFinite(report.totalWeight))result.append(make('p','haul-weight',`Total haul weight: ${kg(report.totalWeight)}`));
