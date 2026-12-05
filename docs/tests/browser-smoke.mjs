@@ -72,13 +72,13 @@ try{
         const values=[0,...Array.from({length:source.roll_count.min},()=>[ticket,0,...(expected.amount?[0]:[])]).flat()];
         const report=await evaluate(`(()=>{const original=Math.random,values=${JSON.stringify(values)};Math.random=()=>values.shift()??0;document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));Math.random=original;return document.getElementById('loot-result').textContent;})()`);
         assert.ok(report.includes(expected.name),`${url}: missing ${category}: ${report}`);assert.ok(report.includes('Total haul weight:'));seen.add(category);start+=weight;
-        const label=({junk:'Junk',tool:'Tool',money:'Money',parts:'Parts',medical:'Medical',mutant_parts:'Mutant Parts'})[category];
+        const label=({junk:'Junk',tool:'Tool',money:'Money',parts:'Parts',medical:'Medical',mutant_parts:'Mutant Parts',mutant_meat:'Mutant Meat'})[category];
         const check=await evaluate(`(async()=>{let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{text=value;}}});document.getElementById('copy-loot').click();await Promise.resolve();return {badges:Array.from(document.querySelectorAll('#loot-result .category-badge'),e=>e.textContent),text};})()`);
         assert.ok(check.badges.length&&check.badges.every(b=>b===label),`${type}/${category} badge`);
         assert.ok(check.text.includes('['+label+']'),`${type}/${category} clipboard`);
       }
     }
-    assert.equal(seen.size,6);
+    assert.equal(seen.size,7);
     for(const [type,ids,expected] of [['corpse',['loot-faction','loot-rank','loot-tier'],['Duty','Master','Tier 3 (Elite / Gear)']],['stash',['stash-tier'],['Tier 3 (High-Value / Secure)']]]){
       const value=await evaluate(`(async()=>{document.getElementById('loot-type').value=${JSON.stringify(type)};document.getElementById('loot-type').dispatchEvent(new Event('change'));const ids=${JSON.stringify(ids)},values=${JSON.stringify(type==='corpse'?['duty','master','3']:['3'])};ids.forEach((id,i)=>document.getElementById(id).value=values[i]);document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>text=v}});document.getElementById('copy-loot').click();await Promise.resolve();return {heading:document.querySelector('.report-heading').textContent,text,visible:ids.every(id=>document.getElementById(id).getClientRects().length>0),outer:document.documentElement.scrollHeight>innerHeight};})()`);
       assert.ok(value.visible);assert.equal(value.outer,false);for(const label of expected){assert.ok(value.heading.includes(label));assert.ok(value.text.includes(label));}
@@ -88,8 +88,24 @@ try{
     assert.equal(options.length,18,JSON.stringify(options));assert.equal(options[0],'All Mutants');
     for(const species of options.slice(1)){
       const drops=await evaluate(`document.getElementById('loot-source').value=${JSON.stringify(species)};document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));Array.from(document.querySelectorAll('.drop-title'),e=>e.firstChild.textContent)`);
-      const allowed=tables.items.mutant_parts.filter(i=>i.mutant===species).map(i=>i.name);assert.ok(drops.length&&drops.every(name=>allowed.includes(name)),species);
+      const allowed=[...tables.items.mutant_parts,...tables.items.mutant_meat].filter(i=>i.mutant===species).map(i=>i.name);assert.ok(drops.length&&drops.every(name=>allowed.includes(name)),species);
     }
+    for(const species of ['Boar','Chimera','Bloodsucker','Pseudodog','Blind Dog','Flesh']){
+      const meat=tables.items.mutant_meat.find(item=>item.mutant===species);
+      const result=await evaluate(`(async()=>{
+        document.getElementById('loot-source').value=${JSON.stringify(species)};
+        const original=Math.random,values=[0,.99,0];Math.random=()=>values.shift()??0;
+        document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}));Math.random=original;
+        let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{text=value;}}});
+        document.getElementById('copy-loot').click();await Promise.resolve();
+        return {display:document.getElementById('loot-result').textContent,text};
+      })()`);
+      for(const detail of [meat.name,meat.stats.tier,meat.stats.preparation,meat.stats.radiation]){
+        assert.ok(result.display.includes(detail),species);assert.ok(result.text.includes(detail),species);
+      }
+      assert.ok(result.text.includes('[Mutant Meat]'));
+    }
+    await evaluate("document.getElementById('loot-source').value='Zombie';document.getElementById('loot-form').dispatchEvent(new Event('submit',{cancelable:true}))");
     const copied=await evaluate(`(async()=>{
       let text='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{text=value;}}});
       document.getElementById('copy-loot').click();await Promise.resolve();return text;

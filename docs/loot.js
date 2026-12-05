@@ -15,10 +15,17 @@ export function validCategoryLoot(data) {
   }) && Object.entries(data.items).every(([category, items]) => Array.isArray(items) && items.length > 0 && items.every(item =>
     item && typeof item.id === 'string' && typeof item.name === 'string' && positive(item.weight) &&
     Number.isFinite(item.weight_kg) && item.weight_kg >= 0 && typeof item.rarity === 'string' &&
-    (item.amount == null || rangeOK(item.amount)) && (category !== 'mutant_parts' || typeof item.mutant === 'string')));
+    (item.amount == null || rangeOK(item.amount)) &&
+    (!['mutant_parts','mutant_meat'].includes(category) || typeof item.mutant === 'string')));
 }
 export function mutantSpecies(data) {
-  return [...new Set(data.items.mutant_parts.map(item => item.mutant))].sort((a, b) => a.localeCompare(b));
+  return [...new Set(['mutant_parts','mutant_meat'].flatMap(category =>
+    (data.items[category] || []).map(item => item.mutant).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
+}
+export function lootItemNotes(item) {
+  const meatDetails = item.category === 'mutant_meat' && item.stats
+    ? [item.stats.tier, item.stats.preparation, item.stats.radiation] : [];
+  return [item.note, item.tag, ...meatDetails].filter(value => typeof value === 'string' && value.trim());
 }
 function weighted(entries, random) {
   let ticket = random() * entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -43,13 +50,18 @@ export function generateCategoryLoot(data, context, searches, random = Math.rand
   if (context.source_type === 'mutant' && species !== 'all' && !mutantSpecies(data).includes(species)) throw new Error('Choose a mutant species.');
   const roll = (min, max) => Math.floor(random() * (max - min + 1)) + min;
   const weights = lootWeights(data, context);
+  const candidatesByCategory = new Map(weights.categories.map(([category]) => [
+    category, data.items[category].filter(item =>
+      context.source_type !== 'mutant' || species === 'all' || !species || item.mutant === species)
+  ]));
+  const availableCategories = weights.categories.filter(([category]) => candidatesByCategory.get(category).length);
+  if (!availableCategories.length) throw new Error('No drops available for this species.');
   const items = new Map();
   for (let search = 0; search < searches; search++) {
     const count = roll(source.roll_count.min, source.roll_count.max) + weights.bonus;
     for (let draw = 0; draw < count; draw++) {
-      const category = weighted(weights.categories, random);
-      const candidates = data.items[category].filter(item => category !== 'mutant_parts' || species === 'all' || !species || item.mutant === species);
-      if (!candidates.length) throw new Error('No drops available for this species.');
+      const category = weighted(availableCategories, random);
+      const candidates = candidatesByCategory.get(category);
       const definition = weighted(candidates.map(item => [item, weights.itemWeight(item)]), random);
       const item = items.get(definition.id) || {...definition, category, quantity: 0};
       item.quantity += definition.amount ? roll(definition.amount.min, definition.amount.max) : 1;
@@ -61,7 +73,7 @@ export function generateCategoryLoot(data, context, searches, random = Math.rand
 }
 export function formatLootReport(heading, report) {
   const lines = report.items.map(item => {
-    const details = [item.rarity && rarityLabel(item.rarity), Number.isFinite(item.weight_kg) && `${kg(item.weight_kg)} each; ${kg(item.totalWeight)} total`, item.note, item.tag].filter(Boolean);
+    const details = [item.rarity && rarityLabel(item.rarity), Number.isFinite(item.weight_kg) && `${kg(item.weight_kg)} each; ${kg(item.totalWeight)} total`, ...lootItemNotes(item)].filter(Boolean);
     return `• [${categoryLabel(item.category)}] ${item.quantity} × ${item.name}${details.length ? ` — ${details.join(' · ')}` : ''}`;
   });
   return [`PDA RECOVERY / ${heading}`, ...(Number.isFinite(report.totalWeight) ? [`Total haul weight: ${kg(report.totalWeight)}`] : []), ...report.checks, ...(lines.length ? lines : ['No usable items recovered.'])].join('\n');

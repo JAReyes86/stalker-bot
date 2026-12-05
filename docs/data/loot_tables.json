@@ -36,7 +36,8 @@
         "max": 2
       },
       "category_weights": {
-        "mutant_parts": 100
+        "mutant_parts": 75,
+        "mutant_meat": 25
       }
     }
   },
@@ -1816,7 +1817,8 @@
           "tier": "Low tier mutant meat",
           "preparation": "Cookable",
           "radiation": "Radiation: +715 mSv"
-        }
+        },
+        "mutant": "Boar"
       },
       {
         "id": "mutant_part_chimera_meat",
@@ -1830,7 +1832,8 @@
           "tier": "High tier mutant meat",
           "preparation": "Cookable",
           "radiation": "Radiation: +840 mSv"
-        }
+        },
+        "mutant": "Chimera"
       },
       {
         "id": "mutant_part_dog_meat",
@@ -1844,7 +1847,8 @@
           "tier": "Low tier mutant meat",
           "preparation": "Cookable",
           "radiation": "Radiation: +255 mSv"
-        }
+        },
+        "mutant": "Blind Dog"
       },
       {
         "id": "mutant_part_flesh_meat",
@@ -1858,7 +1862,8 @@
           "tier": "Low tier mutant meat",
           "preparation": "Cookable",
           "radiation": "Radiation: +755 mSv"
-        }
+        },
+        "mutant": "Flesh"
       },
       {
         "id": "mutant_part_krovosos_meat",
@@ -1872,7 +1877,8 @@
           "tier": "High tier mutant meat",
           "preparation": "Cookable",
           "radiation": "Radiation: +696 mSv"
-        }
+        },
+        "mutant": "Bloodsucker"
       },
       {
         "id": "mutant_part_psevdodog_meat",
@@ -1886,7 +1892,8 @@
           "tier": "Low tier mutant meat",
           "preparation": "Cookable",
           "radiation": "Radiation: +290 mSv"
-        }
+        },
+        "mutant": "Pseudodog"
       }
     ]
   },

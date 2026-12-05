@@ -1,4 +1,4 @@
-import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, rarityLabel, categoryLabel, kg} from './loot.js';
+import {validCategoryLoot, mutantSpecies, generateCategoryLoot, formatLootReport, rarityLabel, categoryLabel, kg, lootItemNotes} from './loot.js';
 import {bundledLoot, bundledItemIcons} from './loot-fallback.js';
 import {initItemViewer, validItemIcons} from './item-viewer.js';
 import {initPdaFeedback} from './pda-feedback.js';
@@ -111,8 +111,7 @@ $('loot-form').addEventListener('submit',e=>{
       if(item.rarity){const badge=make('span','rarity-badge',rarityLabel(item.rarity));badge.dataset.rarity=item.rarity;title.append(badge);}
       info.append(title);
       if(Number.isFinite(item.weight_kg))info.append(make('small','drop-weight',`${kg(item.weight_kg)} each · ${kg(item.totalWeight)} total`));
-      if(item.note)info.append(make('small','',item.note));
-      if(item.tag)info.append(make('small','drop-tag',item.tag));
+      for(const note of lootItemNotes(item))info.append(make('small',note===item.tag?'drop-tag':'',note));
       row.append(info,make('span','drop-quantity',`× ${item.quantity}`));result.append(row);
     }
     if(!report.items.length)result.append(make('p','','No usable items recovered.'));

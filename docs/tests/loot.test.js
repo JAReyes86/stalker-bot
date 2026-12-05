@@ -26,12 +26,12 @@ test('tiers and ranks increase draw counts and favor rare loot while faction boo
 
 test('published category tables and full offline fallback match and validate',()=>{
   assert.ok(validCategoryLoot(tables));assert.deepEqual(bundledLoot,tables);
-  for(const mutate of [d=>d.items.money[0].amount.min=0,d=>d.items.junk[0].weight=-1,d=>d.sources.stash.category_weights.missing=10,d=>d.items.mutant_parts[0].mutant=null]){
+  for(const mutate of [d=>d.items.money[0].amount.min=0,d=>d.items.junk[0].weight=-1,d=>d.sources.stash.category_weights.missing=10,d=>d.items.mutant_parts[0].mutant=null,d=>d.items.mutant_meat[0].mutant=null]){
     const invalid=structuredClone(tables);mutate(invalid);assert.equal(validCategoryLoot(invalid),false);
   }
 });
 
-test('each of all six categories follows category weights and item weight boundaries',()=>{
+test('each source category follows category weights and item weight boundaries',()=>{
   for(const [type,source] of Object.entries(tables.sources)){
     const total=Object.values(source.category_weights).reduce((a,b)=>a+b,0);let start=0;
     for(const [category,weight] of Object.entries(source.category_weights)){
@@ -58,6 +58,19 @@ test('all 17 species restrict every drop to that mutant; unknown species fail',(
     assert.equal(report.items.reduce((sum,item)=>sum+item.quantity,0),40);
   }
   assert.throws(()=>generateCategoryLoot(tables,{source_type:'mutant',source_key:'unknown'},1));
+});
+
+test('mutant meat rolls match species and include details in the copied report',()=>{
+  for(const meat of tables.items.mutant_meat){
+    const report=generateCategoryLoot(tables,{source_type:'mutant',source_key:meat.mutant},1,sequence(0,.99,0));
+    assert.equal(report.items[0].id,meat.id);
+    const text=formatLootReport(meat.mutant,report);
+    for(const detail of ['[Mutant Meat]',meat.stats.tier,meat.stats.preparation,meat.stats.radiation])assert.ok(text.includes(detail));
+  }
+  const all=generateCategoryLoot(tables,{source_type:'mutant',source_key:'all'},1,sequence(0,.99,.99999));
+  assert.equal(all.items[0].id,tables.items.mutant_meat.at(-1).id);
+  const noMeat=generateCategoryLoot(tables,{source_type:'mutant',source_key:'Cat'},1,sequence(0,.99,0));
+  assert.equal(noMeat.items[0].category,'mutant_parts');
 });
 
 test('inclusive money ranges aggregate stacks and multiply unit weight',()=>{
