@@ -112,6 +112,7 @@ class ClockCog(commands.Cog):
                 log.warning("Invalid PDA_WEBHOOK_URL; using bot channel posting.")
         self.state = load_state()
         self.lock = asyncio.Lock()
+        self.dispatch_lock = asyncio.Lock()
         self._first_run = True
 
     async def cog_load(self) -> None:
@@ -142,8 +143,18 @@ class ClockCog(commands.Cog):
         await pda.command_error(interaction, error)
 
     async def post_dispatch(self, header: str = "PDA // ZONE DISPATCH") -> bool:
-        """Send the same dispatch through a webhook, falling back to the bot channel."""
-        transmission = self.newsfeed.transmission()
+        """Serialize complete conversations; a failed turn aborts the remaining chain."""
+        async with self.dispatch_lock:
+            turns = self.newsfeed.dispatch(allow_conversation=header == "PDA // ZONE DISPATCH")
+            for turn in turns:
+                if turn.delay:
+                    await asyncio.sleep(turn.delay)
+                if not await self._post_transmission(header, (turn.speaker, turn.text)):
+                    return False
+            return True
+
+    async def _post_transmission(self, header: str, transmission: tuple[str, str]) -> bool:
+        """Retry the same turn via the bot channel when webhook delivery fails."""
         message = self.build_embed(header, transmission=transmission)
         if self.webhook is not None:
             try:
@@ -164,7 +175,7 @@ class ClockCog(commands.Cog):
                 channel = await self.bot.fetch_channel(channel_id)
             await channel.send(embed=message, allowed_mentions=discord.AllowedMentions.none())  # type: ignore[union-attr]
             return True
-        except (discord.HTTPException, AttributeError) as exc:
+        except (discord.HTTPException, AttributeError, OSError) as exc:
             log.error("Could not post to channel %s: %s", channel_id, exc)
             return False
 

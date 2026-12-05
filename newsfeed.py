@@ -1,9 +1,10 @@
-"""Read StalkerWeb's public JSON pools without any tabletop or database services."""
+"""Select imported PDA dispatches and scripted NPC conversations."""
 from __future__ import annotations
 
 import json
 import logging
 import random
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -46,17 +47,31 @@ def valid_names(data: Any) -> bool:
 def valid_chatter(data: Any) -> bool:
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list) or not data["entries"]:
         return False
-    return all(
+    entries_ok = all(
         isinstance(e, dict) and e.get("type") in ("news", "dialogue")
         and e.get("faction") in FACTIONS and isinstance(e.get("text"), str)
         and bool(e["text"].strip()) and len(e["text"]) <= 3000
         for e in data["entries"]
     )
+    conversations = data.get("conversations", [])
+    return entries_ok and isinstance(conversations, list) and all(valid_conversation(c) for c in conversations)
+
+
+def valid_conversation(c: Any) -> bool:
+    if not isinstance(c, dict) or c.get("faction") not in FACTIONS or c.get("kind") not in ("alternating", "group"):
+        return False
+    turns, delay = c.get("turns"), c.get("delay_seconds")
+    return (isinstance(turns, list) and 2 <= len(turns) <= 100
+            and isinstance(delay, list) and len(delay) == 2
+            and all(type(n) in (int, float) and 1 <= n <= 30 for n in delay) and delay[0] <= delay[1]
+            and _strings(c.get("ranks"))
+            and all(isinstance(t, dict) and type(t.get("speaker")) is int and 0 <= t["speaker"] < 100
+                    and isinstance(t.get("text"), str) and 0 < len(t["text"].strip()) <= 3000 for t in turns))
 
 
 def load_pool(filename: str, validate: Callable[[Any], bool], root: Path = ROOT) -> dict:
-    """Prefer docs/data; absent, corrupt or invalid pools fall back to data/."""
-    for directory in (root / "docs" / "data", root / "data"):
+    """Prefer bot data/; absent, corrupt or invalid pools fall back to docs/data/."""
+    for directory in (root / "data", root / "docs" / "data"):
         path = directory / filename
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -76,15 +91,63 @@ class Newsfeed:
         self.names = load_pool("npc_names.json", valid_names, root)
         self.chatter = load_pool("pda_chatter.json", valid_chatter, root)
 
+    def speaker(self, faction: str) -> str:
+        pool = self.names.get("factions", {}).get(faction, {})
+        groups = pool.get("groups", {})
+        compatible = [g for g in groups.values() if isinstance(g, dict)
+                      and _strings(g.get("first")) and _strings(g.get("last"))] if isinstance(groups, dict) else []
+        if compatible:
+            pool = random.choice(compatible)
+        if _strings(pool.get("first")) and _strings(pool.get("last")):
+            return f"{random.choice(pool['first'])} {random.choice(pool['last'])}"
+        if _strings(pool.get("monikers")):
+            return random.choice(pool["monikers"])
+        return faction.replace("_", " ").title() + " network"
+
     def transmission(self) -> tuple[str, str]:
         if not self.chatter:
             return "Field network", random.choice(FLAVOR)
         entry = random.choice(self.chatter["entries"])
-        pool = self.names.get("factions", {}).get(entry["faction"], {})
-        if _strings(pool.get("first")) and _strings(pool.get("last")):
-            speaker = f"{random.choice(pool['first'])} {random.choice(pool['last'])}"
-        elif _strings(pool.get("monikers")):
-            speaker = random.choice(pool["monikers"])
-        else:
-            speaker = entry["faction"].replace("_", " ").title() + " network"
-        return speaker, entry["text"]
+        return self.speaker(entry["faction"]), entry["text"]
+
+    def dispatch(self, *, allow_conversation: bool = True) -> list["Transmission"]:
+        conversations = self.chatter.get("conversations", [])
+        if not allow_conversation or not conversations or random.random() >= 0.5:
+            speaker, text = self.transmission()
+            return [Transmission(speaker, text)]
+        conversation = random.choice(conversations)
+        faction = conversation["faction"]
+        speakers, used = {}, set()
+        for turn in conversation["turns"]:
+            role = turn["speaker"]
+            if role in speakers:
+                continue
+            name = self.speaker(faction)
+            for _ in range(20):
+                if name not in used:
+                    break
+                name = self.speaker(faction)
+            # Small fallback pools must still produce distinguishable participants.
+            if name in used:
+                name += f" ({role + 1})"
+            used.add(name)
+            speakers[role] = name
+        first = speakers[conversation["turns"][0]["speaker"]].split()[0]
+        other = speakers[conversation["turns"][1]["speaker"]].split()[0]
+        result = []
+        ranks = {role: random.choice(conversation["ranks"]) for role in speakers}
+        for index, turn in enumerate(conversation["turns"]):
+            name = speakers[turn["speaker"]]
+            text = turn["text"].replace("%speaker_name%", name).replace("%speaker_first_name%", first).replace("%other_first_name%", other)
+            result.append(Transmission(name, text, random.uniform(*conversation["delay_seconds"]) if index else 0,
+                                       faction, ranks[turn["speaker"]]))
+        return result
+
+
+@dataclass(frozen=True)
+class Transmission:
+    speaker: str
+    text: str
+    delay: float = 0
+    faction: str = "loner"
+    rank: str = "experienced"

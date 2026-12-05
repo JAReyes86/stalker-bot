@@ -11,6 +11,7 @@ import discord
 from discord import app_commands
 from cogs.clock import ClockCog, DEFAULT_STATE, time_phase
 import pda
+from newsfeed import Transmission
 
 
 def interaction():
@@ -22,7 +23,9 @@ def clock():
     cog = ClockCog.__new__(ClockCog)
     cog.state = {**DEFAULT_STATE, "channel_id": 900}
     cog.lock = asyncio.Lock()
+    cog.dispatch_lock = asyncio.Lock()
     cog.newsfeed = SimpleNamespace(transmission=Mock(return_value=("Strelok", "Stay frosty.")))
+    cog.newsfeed.dispatch = Mock(return_value=[Transmission("Strelok", "Stay frosty.")])
     cog.webhook = None
     cog.bot = SimpleNamespace(get_channel=Mock(return_value=SimpleNamespace(send=AsyncMock())),
                               fetch_channel=AsyncMock())
@@ -119,7 +122,35 @@ class PDACommandsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await cog.post_dispatch())
         self.assertIs(cog.webhook.send.call_args.kwargs["embed"],
                       cog.bot.get_channel.return_value.send.call_args.kwargs["embed"])
-        cog.newsfeed.transmission.assert_called_once()
+        cog.newsfeed.dispatch.assert_called_once()
+
+    async def test_chain_delays_and_speakers_use_both_delivery_modes(self):
+        for webhook in (False, True):
+            cog = clock()
+            cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello"), Transmission("B", "Reply", 5)]
+            if webhook:
+                cog.webhook = SimpleNamespace(send=AsyncMock())
+            with patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep:
+                self.assertTrue(await cog.post_dispatch())
+                sleep.assert_awaited_once_with(5)
+            sender = cog.webhook.send if webhook else cog.bot.get_channel.return_value.send
+            self.assertEqual([c.kwargs["embed"].author.name for c in sender.call_args_list], ["A", "B"])
+
+    async def test_chain_failure_aborts_replies_and_correction_is_single(self):
+        cog = clock()
+        cog.state["channel_id"] = None
+        cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello"), Transmission("B", "Reply", 5)]
+        with patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep:
+            self.assertFalse(await cog.post_dispatch("PDA // TIME CORRECTION"))
+            sleep.assert_not_awaited()
+        cog.newsfeed.dispatch.assert_called_once_with(allow_conversation=False)
+
+    async def test_concurrent_dispatches_do_not_interleave(self):
+        cog = clock()
+        cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello"), Transmission("B", "Reply")]
+        cog._post_transmission = AsyncMock(return_value=True)
+        await asyncio.gather(cog.post_dispatch(), cog.post_dispatch())
+        self.assertEqual([c.args[1][0] for c in cog._post_transmission.call_args_list], ["A", "B", "A", "B"])
 
     async def test_missing_channel_reports_failure(self):
         cog = clock()

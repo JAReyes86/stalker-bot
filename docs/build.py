@@ -10,8 +10,10 @@ for name in ("index.html", "styles.css", "app.js", "engine.js", "sample-data.js"
     shutil.copyfile(WEB / name, OUT / name)
 (OUT / "data").mkdir(exist_ok=True)
 files = []
+# Remove obsolete feed data from an earlier package.
+(OUT / "data" / "pda_chatter.json").unlink(missing_ok=True)
 # Explicit allowlist: never publish SQLite files, bot state, or arbitrary data/ files.
-for name in ("loot_tables.json", "items.json", "npc_names.json", "pda_chatter.json"):
+for name in ("loot_tables.json", "items.json", "npc_names.json"):
     source = WEB.parent / "data" / name
     destination = OUT / "data" / name
     if source.exists():

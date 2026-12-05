@@ -1,10 +1,10 @@
-import {factions, sampleNames, sampleChatter, sampleLoot} from './sample-data.js';
+import {factions, sampleNames, sampleLoot} from './sample-data.js';
 import {pick, rollDice, penetration, generateLoot, validLoot} from './engine.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e; };
 const human = value => value.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-const state = {messages:[],lootText:'',npc:null};
+const state = {lootText:'',npc:null};
 let toastTimer;
 function toast(text) { $('toast').textContent=text; $('toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3500); }
 function read(key) { try { const value=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(value)?value:[]; } catch { return []; } }
@@ -20,7 +20,7 @@ async function copy(text) {
 const zoneTime = date => new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Kyiv'}).format(date);
 function clock(){ $('clock').textContent=zoneTime(new Date()); $('clock').title='Zone clock · Europe/Kyiv · live real time'; }
 clock();setInterval(clock,1000);
-const titles={messages:'PDA NETWORK',loot:'FIELD RECOVERY',dice:'TACTICAL UTILITIES',roster:'STALKER DATABASE'};
+const titles={loot:'FIELD RECOVERY',dice:'TACTICAL UTILITIES',roster:'STALKER DATABASE'};
 const tabs=[...document.querySelectorAll('[role=tab]')];
 function activate(tab){for(const t of tabs){const active=t===tab;t.setAttribute('aria-selected',active);t.tabIndex=active?0:-1;$(t.getAttribute('aria-controls')).hidden=!active;}$('active-title').textContent=titles[tab.getAttribute('aria-controls')];}
 tabs.forEach((tab,index)=>{tab.addEventListener('click',()=>activate(tab));tab.addEventListener('keydown',event=>{let next;if(event.key==='ArrowRight')next=(index+1)%tabs.length;if(event.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;if(event.key==='Home')next=0;if(event.key==='End')next=tabs.length-1;if(next!==undefined){event.preventDefault();activate(tabs[next]);tabs[next].focus();}});});
@@ -28,7 +28,6 @@ for(const select of document.querySelectorAll('.faction-select')) {if(select.dat
 
 const nonemptyStrings = a => Array.isArray(a)&&a.length>0&&a.every(v=>safeString(v,150)&&v.trim());
 function validNames(d){return d?.factions&&Object.keys(factions).every(f=>{const p=d.factions[f];return p&&((nonemptyStrings(p.first)&&nonemptyStrings(p.last))||nonemptyStrings(p.monikers));});}
-function validChatter(d){return Array.isArray(d?.entries)&&d.entries.length>0&&d.entries.every(e=>e&&['news','dialogue'].includes(e.type)&&factions[e.faction]&&safeString(e.text,3000)&&e.text.trim());}
 function validCatalog(d){return d&&typeof d==='object'&&!Array.isArray(d)&&Object.values(d).every(group=>group&&typeof group==='object'&&!Array.isArray(group)&&Object.values(group).every(item=>item&&safeString(item.name,200)));}
 async function load(file,fallback,validate){
   // Probe directories, not optional files: absent importer output should not cause 404 console noise.
@@ -45,27 +44,15 @@ async function load(file,fallback,validate){
 async function loadData(){
   let manifest=null;try{const r=await fetch('./data-manifest.json',{cache:'no-store'});if(r.ok)manifest=await r.json();}catch{}
   async function get(file,fallback,validate){if(manifest?.files?.includes(file)){try{const r=await fetch(new URL(`data/${file}`,location.href),{cache:'no-store'});const d=await r.json();if(r.ok&&validate(d))return {data:d,sample:false};}catch{}return {data:fallback,sample:true};}if(manifest?.mode==='bundled')return {data:fallback,sample:true};return load(file,fallback,validate);}
-  const [names,chatter,loot,catalog]=await Promise.all([get('npc_names.json',sampleNames,validNames),get('pda_chatter.json',sampleChatter,validChatter),get('loot_tables.json',sampleLoot,validLoot),get('items.json',{},validCatalog)]);
-  return {names,chatter,loot,catalog};
+  const [names,loot,catalog]=await Promise.all([get('npc_names.json',sampleNames,validNames),get('loot_tables.json',sampleLoot,validLoot),get('items.json',{},validCatalog)]);
+  return {names,loot,catalog};
 }
 const data=await loadData();
 const catalog=Object.fromEntries(Object.entries(data.catalog.data).flatMap(([category,items])=>Object.entries(items).map(([key,value])=>[`${category}:${key}`,value])));
-$('chatter-source').textContent=data.chatter.sample?'Bundled sample transmissions':'Imported transmission pools';
 $('names-source').textContent=data.names.sample?'Bundled faction name samples':'Imported faction name pools';
 $('loot-source-status').textContent=data.loot.sample?'Bundled sample loot tables':'Loaded repository loot tables';
-$('data-status').textContent=(data.names.sample||data.chatter.sample||data.loot.sample)?'DATA / SAMPLE POOLS ACTIVE':'DATA / IMPORTED POOLS';
-function nameFor(faction){const p=data.names.data.factions[faction];if(nonemptyStrings(p.first)&&nonemptyStrings(p.last))return `${pick(p.first)} ${pick(p.last)}`;return pick(p.monikers);}
-const discord = m => `[PDA · ${m.time}] ${m.speaker} [${factions[m.faction]||m.faction}]\n${m.text}`;
-function renderMessages(){const log=$('message-log');log.replaceChildren();const visible=state.messages.filter(m=>m.type==='news'?$('show-news').checked:$('show-dialogue').checked);$('message-count').textContent=`${String(visible.length).padStart(2,'0')} RECEIVED`;
-  for(const m of visible){const row=make('article',`message ${m.type}`),avatar=make('div','avatar',m.type==='news'?'⌁':'◈'),body=make('div'),meta=make('div','message-meta');meta.append(make('strong','',m.speaker),make('span','faction-tag',factions[m.faction]||m.faction),make('time','',m.time));const button=make('button','text-button','Copy for Discord ↗');button.addEventListener('click',()=>copy(discord(m)));body.append(meta,make('p','',m.text),button);row.append(avatar,body);log.append(row);}if(!visible.length)log.append(make('p','panel-body','No transmissions match your filters.'));}
-function dispatch(){const faction=$('chatter-faction').value;const entries=data.chatter.data.entries.filter(e=>!faction||e.faction===faction);if(!entries.length){toast('No transmissions for this faction in the loaded pool.');return;}const entry=pick(entries);state.messages.unshift({...entry,speaker:nameFor(entry.faction),time:zoneTime(new Date())});state.messages=state.messages.slice(0,100);renderMessages();$('message-log').scrollTop=0;}
-$('generate-dispatch').addEventListener('click',dispatch);
-for(const id of ['show-news','show-dialogue'])$(id).addEventListener('change',renderMessages);
-function composer(){return {speaker:$('dispatch-speaker').value.trim()||'Network operator',faction:'GM',text:$('dispatch-body').value.trim(),type:'news',time:zoneTime(new Date())};}
-$('dispatch-form').addEventListener('submit',e=>{e.preventDefault();const m=composer();if(!m.text){toast('Enter a dispatch message.');return;}state.messages.unshift(m);state.messages=state.messages.slice(0,100);$('show-news').checked=true;renderMessages();$('dispatch-body').value='';$('message-log').scrollTop=0;toast('GM dispatch added to the feed.');});
-$('copy-composer').addEventListener('click',()=>{const m=composer();m.text?copy(discord(m)):toast('Enter a dispatch message first.');});
-state.messages=[{type:'news',faction:'ecologists',speaker:'Field network',text:'PDA link established. This is your local field terminal. All frequencies are open. Stay alert, stalker.',time:zoneTime(new Date())},...data.chatter.data.entries.slice(0,3).map(entry=>({...entry,speaker:nameFor(entry.faction),time:zoneTime(new Date())}))];renderMessages();
-
+$('data-status').textContent=(data.names.sample||data.loot.sample)?'DATA / SAMPLE POOLS ACTIVE':'DATA / IMPORTED POOLS';
+function nameFor(faction){let p=data.names.data.factions[faction];const groups=Object.values(p.groups||{}).filter(g=>nonemptyStrings(g.first)&&nonemptyStrings(g.last));if(groups.length)p=pick(groups);if(nonemptyStrings(p.first)&&nonemptyStrings(p.last))return `${pick(p.first)} ${pick(p.last)}`;return pick(p.monikers);}
 const typeLabels={container:'Stashes & containers',stalker:'Dead stalkers',mutant:'Mutant skinning'};
 for(const type of new Set(data.loot.data.pools.map(p=>p.source_type)))$('loot-type').add(new Option(typeLabels[type],type));
 function sources(){const type=$('loot-type').value;$('loot-source').replaceChildren();for(const key of new Set(data.loot.data.pools.filter(p=>p.source_type===type).map(p=>p.source_key)))$('loot-source').add(new Option(human(key),key));$('corpse-fields').hidden=type!=='stalker';$('loot-skill').disabled=type!=='mutant';}

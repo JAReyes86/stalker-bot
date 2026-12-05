@@ -1,4 +1,4 @@
-"""StalkerWeb JSON contracts, source priority and safe fallbacks."""
+"""Imported JSON contracts, source priority and safe fallbacks."""
 import json
 from pathlib import Path
 import tempfile
@@ -21,15 +21,15 @@ class PoolTests(unittest.TestCase):
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return path
 
-    def test_docs_pool_takes_priority_over_data(self):
+    def test_data_pool_takes_priority_over_docs(self):
         self.write("data", "pda_chatter.json", self.chatter)
         shared = {"entries": [{"type": "news", "faction": "duty", "text": "Периметр secured."}]}
         self.write("docs/data", "pda_chatter.json", shared)
-        self.assertEqual(load_pool("pda_chatter.json", valid_chatter, self.root), shared)
+        self.assertEqual(load_pool("pda_chatter.json", valid_chatter, self.root), self.chatter)
 
-    def test_missing_invalid_and_corrupt_docs_pool_use_data(self):
-        self.write("data", "pda_chatter.json", self.chatter)
-        path = self.root / "docs/data/pda_chatter.json"
+    def test_missing_invalid_and_corrupt_data_pool_use_docs(self):
+        self.write("docs/data", "pda_chatter.json", self.chatter)
+        path = self.root / "data/pda_chatter.json"
         path.parent.mkdir(parents=True)
         for content in (None, "{", "[]", '{"entries": []}', '\ufffd'):
             if content is not None:
