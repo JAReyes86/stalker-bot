@@ -4,6 +4,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from unittest.mock import patch
+import os
+from pacing import delay_window
+
 from newsfeed import FACTIONS, FLAVOR, Newsfeed, load_pool, valid_chatter, valid_names
 
 
@@ -69,3 +73,30 @@ class PoolTests(unittest.TestCase):
         for changes in ({"type": "attack"}, {"faction": "unknown"}, {"text": " "},
                         {"text": 5}, {"text": "x" * 3001}):
             self.assertFalse(valid_chatter({"entries": [{**entry, **changes}]}))
+
+
+class PacingTests(unittest.TestCase):
+    def test_defaults_custom_windows_and_invalid_config(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(delay_window("PDA_DISPATCH",(10,300)),(10,300))
+            self.assertEqual(delay_window("PDA_REPLY",(2,4)),(2,4))
+        with patch.dict(os.environ,{"PDA_DISPATCH_MIN_SECONDS":"20.5","PDA_DISPATCH_MAX_SECONDS":"90"}):
+            self.assertEqual(delay_window("PDA_DISPATCH",(10,300)),(20.5,90))
+        for low,high in [("0","4"),("4","2"),("nan","4"),("2","inf"),("bad","4"),("-1","4")]:
+            with patch.dict(os.environ,{"PDA_REPLY_MIN_SECONDS":low,"PDA_REPLY_MAX_SECONDS":high}):
+                self.assertEqual(delay_window("PDA_REPLY",(2,4)),(2,4))
+
+    def test_both_conversation_kinds_use_runtime_reply_window(self):
+        feed = Newsfeed.__new__(Newsfeed)
+        feed.names = {}
+        for kind in ("alternating","group"):
+            conversation = {"faction":"loner","kind":kind,"delay_seconds":[8,10],"ranks":["novice"],
+                "turns":[{"speaker":0,"text":"Hello"},{"speaker":1,"text":"Reply"},{"speaker":0,"text":"Copy"}]}
+            feed.chatter = {"entries":[],"conversations":[conversation]}
+            for delay in (2,4):
+                with patch("newsfeed.REPLY_DELAY_RANGE",(2,4)), \
+                     patch("newsfeed.random.random",return_value=0), \
+                     patch("newsfeed.random.uniform",return_value=delay) as sample:
+                    turns = feed.dispatch()
+                self.assertEqual([t.delay for t in turns],[0,delay,delay])
+                self.assertEqual(sample.call_args_list,[unittest.mock.call(2,4)]*2)

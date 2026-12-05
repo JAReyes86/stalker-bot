@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from scripts.build_pda_data import build, decode, discover, parse_xml, flow_rules
 from newsfeed import Newsfeed, valid_chatter, valid_names
+from pacing import REPLY_DELAY_RANGE
 
 
 class ImportTests(unittest.TestCase):
@@ -118,7 +119,7 @@ function DynamicNewsManager:StartGroupConversation()
                 turns = feed.dispatch()
                 self.assertFalse(any('%' in t.text for t in turns))
                 self.assertEqual(turns[0].delay, 0)
-                self.assertTrue(all(conversation['delay_seconds'][0] <= t.delay <= conversation['delay_seconds'][1] for t in turns[1:]))
+                self.assertTrue(all(REPLY_DELAY_RANGE[0] <= t.delay <= REPLY_DELAY_RANGE[1] for t in turns[1:]))
                 if conversation['kind'] == 'alternating':
                     self.assertEqual(turns[0].speaker, turns[2].speaker)
                     self.assertNotEqual(turns[0].speaker, turns[1].speaker)

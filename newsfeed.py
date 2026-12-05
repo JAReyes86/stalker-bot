@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from pacing import REPLY_DELAY_RANGE
+
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent
 FACTIONS = (
@@ -144,7 +146,7 @@ class Newsfeed:
         for index, turn in enumerate(conversation["turns"]):
             name = speakers[turn["speaker"]]
             text = turn["text"].replace("%speaker_name%", name).replace("%speaker_first_name%", first).replace("%other_first_name%", other)
-            result.append(Transmission(name, text, random.uniform(*conversation["delay_seconds"]) if index else 0,
+            result.append(Transmission(name, text, random.uniform(*REPLY_DELAY_RANGE) if index else 0,
                                        faction, ranks[turn["speaker"]]))
         return result
 

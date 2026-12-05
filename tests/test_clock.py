@@ -142,29 +142,35 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cog._last_activity_mono,-200)
         self.assertEqual((cog.state["hour"],cog.state["minute"]),(17,1))
 
-    async def test_restart_skip_pause_and_tick(self):
+    async def test_scheduler_waits_before_dispatch_and_skips_paused_posts(self):
         cog = ClockCog.__new__(ClockCog)
-        cog.state = {**DEFAULT_STATE, "hour": 23}
-        cog.lock = asyncio.Lock()
-        cog._first_run = True
+        cog.state = dict(DEFAULT_STATE)
         cog.post_dispatch = AsyncMock()
-        cog.clock_loop.change_interval = Mock()
-        with patch("cogs.clock.save_state") as save, patch("cogs.clock.TEST_INTERVAL_MINUTES", 0), \
-             patch("cogs.clock.random.uniform", return_value=2.5):
+        with patch("cogs.clock.DISPATCH_DELAY_RANGE", (10,300)), \
+             patch("cogs.clock.random.uniform", side_effect=[10,300,155]) as sample, \
+             patch("cogs.clock.asyncio.sleep",new_callable=AsyncMock) as sleep:
             await ClockCog.clock_loop.coro(cog)
-            self.assertEqual(cog.state["hour"], 23)
-            save.assert_not_called()
+            sleep.assert_awaited_once_with(10)
+            cog.post_dispatch.assert_awaited_once_with(idle_bump=True)
             cog.state["paused"] = True
             await ClockCog.clock_loop.coro(cog)
-            cog.post_dispatch.assert_not_awaited()
+            self.assertEqual(cog.post_dispatch.await_count,1)
             cog.state["paused"] = False
             await ClockCog.clock_loop.coro(cog)
-            # Dispatch owns the serialized idle check and minute accounting.
-            self.assertEqual((cog.state["day"], cog.state["hour"]), (1, 23))
-            save.assert_not_called()
-            cog.post_dispatch.assert_awaited_once_with(idle_bump=True)
-            cog.clock_loop.change_interval.assert_called_with(hours=2.5)
-        with patch("cogs.clock.TEST_INTERVAL_MINUTES", 1):
-            cog.state["paused"] = True
+            self.assertEqual([c.args[0] for c in sleep.await_args_list],[10,300,155])
+            self.assertEqual(cog.post_dispatch.await_count,2)
+            self.assertEqual(sample.call_args_list,[unittest.mock.call(10,300)]*3)
+
+    async def test_next_delay_starts_after_previous_dispatch_finishes(self):
+        cog = ClockCog.__new__(ClockCog)
+        cog.state = dict(DEFAULT_STATE)
+        events = []
+        async def wait(seconds):
+            events.append("wait")
+        async def dispatch(**kwargs):
+            events.extend(["conversation starts","conversation ends"])
+        cog.post_dispatch = AsyncMock(side_effect=dispatch)
+        with patch("cogs.clock.asyncio.sleep",side_effect=wait):
             await ClockCog.clock_loop.coro(cog)
-            cog.clock_loop.change_interval.assert_called_with(minutes=1)
+            await ClockCog.clock_loop.coro(cog)
+        self.assertEqual(events,["wait","conversation starts","conversation ends"]*2)

@@ -35,7 +35,10 @@ Create `.env` in the repository root (or copy `.env.example` if available):
 ```dotenv
 DISCORD_TOKEN=your_discord_bot_token
 GUILD_ID=your_numeric_server_id
-CLOCK_TEST_MINUTES=0
+PDA_DISPATCH_MIN_SECONDS=10
+PDA_DISPATCH_MAX_SECONDS=300
+PDA_REPLY_MIN_SECONDS=2
+PDA_REPLY_MAX_SECONDS=4
 # Optional: a webhook belonging to your desired newsfeed channel
 PDA_WEBHOOK_URL=
 ```
@@ -44,7 +47,10 @@ PDA_WEBHOOK_URL=
 | --- | --- | --- |
 | `DISCORD_TOKEN` | Yes | Bot login token |
 | `GUILD_ID` | Yes | Numeric server ID for slash-command registration |
-| `CLOCK_TEST_MINUTES` | No | Omitted/`0`: randomized 2–4 real hours per tick; positive number: test interval in minutes |
+| `PDA_DISPATCH_MIN_SECONDS` | No | Minimum delay before a new dispatch/conversation; default 10 seconds |
+| `PDA_DISPATCH_MAX_SECONDS` | No | Maximum delay before a new dispatch/conversation; default 300 seconds |
+| `PDA_REPLY_MIN_SECONDS` | No | Minimum chained reply delay; default 2 seconds |
+| `PDA_REPLY_MAX_SECONDS` | No | Maximum chained reply delay; default 4 seconds |
 | `PDA_WEBHOOK_URL` | No | Post dispatches through a Discord webhook using generated stalker usernames |
 | `PDA_IDLE_MINUTES` | No | Minimum real minutes without successful NPC chatter before a scheduled +1 hour bump; default 10 |
 | `PDA_PATCH_BASE_URL` | No | Public HTTP(S) directory hosting the faction WebP patches; unset omits icons |
@@ -92,7 +98,7 @@ The current source import reads **58 XML files and 3 scripts**, yielding **45,37
 
 The importer decodes UTF-8/BOM, UTF-16 and declared legacy encodings (with CP1251/CP1252 fallbacks). It extracts complete `<string id><text>` records independently, repairs bare characters in malformed text, ignores XML comments and non-string profile/includes, and never loads DTDs or executes Lua. Broken records are skipped, and chains stop at missing/unsupported turns. Unknown patterns are indexed rather than guessed into conversations. Game-state-dependent text and unresolved format placeholders are excluded from autonomous broadcasts. Only recognized spam/faction-spam and after-emission pools are eligible singles.
 
-At each dispatch the bot has a 50% chance to select an imported conversation when one is available. The Lua `ProcessConversationTurn` flow alternates two persistent speakers every **4–8 seconds**, substituting speaker name/first-name tokens. `StartGroupConversation` assigns a distinct speaker to the opener and every numbered response, with **5–10 second** gaps; those responses are sequential turns, not alternative reply choices. Names stay within the conversation's faction and compatible title subgroup. Speaker rank metadata uses the source's novice/trainee/experienced eligibility. Whole conversations are serialized to prevent overlapping chains; failed delivery aborts the remaining replies. Time corrections always use one dispatch. Every line receives its RP timestamp just before its delivery attempt, including a refreshed timestamp if webhook fallback takes time. Lua actor position, reputation, live NPC selection and topic cooldown simulation are not run outside the game.
+At each dispatch the bot has a 50% chance to select an imported conversation when one is available. The Lua `ProcessConversationTurn` flow alternates two persistent speakers with configurable **2–4 second** reply delays, substituting speaker name/first-name tokens. `StartGroupConversation` assigns a distinct speaker to the opener and every numbered response, with the same **2–4 second** reply gaps; those responses are sequential turns, not alternative reply choices. Names stay within the conversation's faction and compatible title subgroup. Speaker rank metadata uses the source's novice/trainee/experienced eligibility. Whole conversations are serialized to prevent overlapping chains; failed delivery aborts the remaining replies. Time corrections always use one dispatch. Every line receives its RP timestamp just before its delivery attempt, including a refreshed timestamp if webhook fallback takes time. Lua actor position, reputation, live NPC selection and topic cooldown simulation are not run outside the game.
 
 The bot prefers root `data/` pools, falls back to `docs/data/` for older installations, then uses built-in ambient chatter/network names. JSON is validated before use. Both channel and `PDA_WEBHOOK_URL` delivery support chains; a webhook failure retries that same turn through the configured channel. No live Discord messages are sent by the offline tests.
 
@@ -138,11 +144,11 @@ The mapping includes all faction keys currently present in both imported JSON po
 
 ## Persistence and layout
 
-The bot creates `data/state.json` on first run with Day 1, 12:00. It stores hours, minutes and the last successful NPC activity timestamp (`last_activity_at`, Unix seconds). Existing state files migrate without resetting their RP time. Each scheduled tick attempts a dispatch. It adds one RP hour only when the last successful NPC post was at least `PDA_IDLE_MINUTES` real minutes ago (default 10). With recent chatter it skips that hour bump and uses elapsed whole minutes instead. Ticks occur every 2–4 real hours with a new randomized interval each time. Restarts wait for the next interval without immediately advancing time. Pausing suspends automatic progression and chatter; explicit GM-requested posts remain available with frozen timestamps. State saves are atomic; missing/corrupt state resets to defaults. Back up this file on your host.
+The bot creates `data/state.json` on first run with Day 1, 12:00. It stores hours, minutes and the last successful NPC activity timestamp (`last_activity_at`, Unix seconds). Existing state files migrate without resetting their RP time. Each scheduled tick attempts a dispatch. It adds one RP hour only when the last successful NPC post was at least `PDA_IDLE_MINUTES` real minutes ago (default 10). With recent chatter it skips that hour bump and uses elapsed whole minutes instead. The scheduler waits a fresh randomized 10–300 seconds after each completed dispatch/conversation before starting another. Startup also waits once, so restarts do not send immediately. Long conversations do not create a backlog of catch-up starters. Pausing suspends automatic progression and chatter; explicit GM-requested posts remain available with frozen timestamps. State saves are atomic; missing/corrupt state resets to defaults. Back up this file on your host.
 
 Chatter advances RP time at one minute per elapsed real minute, retaining sub-minute remainder across short replies. For example, `[17:01]` followed by a reply 180 seconds later becomes `[17:04]`; a reply five seconds later usually keeps the same minute. Minute 60 carries into the next hour; midnight increments the campaign day. The idle hour bump resets the elapsed-minute anchor so the preceding idle gap is not also added on top. The idle decision and entire conversation share a lock, preventing scheduled hour jumps between chained replies. Only successful delivery refreshes the idle activity timestamp.
 
-`PDA_IDLE_MINUTES=10` controls the inactivity threshold, independently of the unchanged 2–4 real-hour dispatch schedule (`CLOCK_TEST_MINUTES` can override that schedule for testing). Invalid, nonpositive or nonfinite idle values fall back to 10. Restarting preserves the last activity age for the idle check, but does not add offline minutes to RP time. Pausing/resuming and explicitly setting RP time reset the elapsed-minute anchor so paused time and time before a correction are not added later. Timing tests use fake clocks and mocked sends and do not modify live state.
+`PDA_IDLE_MINUTES=10` controls the inactivity threshold, independently of dispatch/reply pacing. `CLOCK_TEST_MINUTES` is retired and ignored; use `PDA_DISPATCH_MIN_SECONDS` and `PDA_DISPATCH_MAX_SECONDS` for testing or tuning. Invalid, nonpositive or nonfinite idle values fall back to 10. Restarting preserves the last activity age for the idle check, but does not add offline minutes to RP time. Pausing/resuming and explicitly setting RP time reset the elapsed-minute anchor so paused time and time before a correction are not added later. Timing tests use fake clocks and mocked sends and do not modify live state.
 
 | Path | Purpose |
 | --- | --- |
@@ -160,9 +166,11 @@ Old SQLite files are no longer opened or modified. Existing local campaign datab
 ## Verification
 
 ```bash
-python -m compileall -q bot.py cogs pda.py newsfeed.py factions.py scripts
+python -m compileall -q bot.py cogs pda.py newsfeed.py factions.py pacing.py scripts
 python -m unittest discover -s tests -v
 node --test docs/tests/*.test.js
 ```
 
 Python tests cover importer discovery/encoding/recovery, source flow adapters, generated pool contracts, stable speakers, delays, serialized chains, clock behavior and mocked channel/webhook delivery. Browser tests cover tabletop calculations and the three-tab/no-feed contract. A local browser smoke test verified loot generation, dice rolls and imported roster generation with no console warnings or errors.
+
+Pacing settings are read on startup by `pacing.py`; restart the bot after changing them. Each min/max pair must be finite, positive seconds with min ≤ max; invalid pairs fall back together to their defaults. Runtime reply pacing overrides the Lua-derived timing metadata in imported JSON while preserving that metadata for source inspection. Normal Discord 429 handling remains inside discord.py. Surfaced 429/`RateLimited` errors additionally receive up to three send attempts, respecting `Retry-After`/`retry_after`, refreshing the RP timestamp per attempt, and aborting the remaining chain on exhaustion. Exhausted webhook rate limits defer delivery rather than bypassing the limit through the bot channel; later scheduled dispatches continue normally.

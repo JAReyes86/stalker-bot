@@ -300,6 +300,46 @@ class RPClockTimingTests(unittest.IsolatedAsyncioTestCase):
         await self.cog.post_dispatch()
         self.assertTrue(self.headers()[-1].startswith("[08:11]"))
 
+    async def test_rate_limit_retry_after_is_respected_and_retry_timestamp_refreshes(self):
+        for webhook in (False,True):
+            self.now = 0
+            self.cog = clock()
+            self.cog._clock_anchor = self.cog._last_activity_mono = 0
+            self.cog.state.update(hour=17,minute=1)
+            if webhook:
+                self.cog.webhook = SimpleNamespace(send=AsyncMock())
+            sender = self.cog.webhook.send if webhook else self.cog.bot.get_channel.return_value.send
+            sender.side_effect = [discord.HTTPException(SimpleNamespace(status=429,reason="Too Many Requests",
+                headers={"Retry-After":"180"}),"Slow down"),None]
+            with patch("cogs.clock.asyncio.sleep",side_effect=self.elapse) as sleep:
+                self.assertTrue(await self.cog.post_dispatch())
+                sleep.assert_awaited_once_with(180)
+            self.assertEqual([c.kwargs["embed"].author.name for c in sender.call_args_list],
+                             ["[17:01] - Strelok, Loner","[17:04] - Strelok, Loner"])
+            self.assertEqual(self.cog._last_activity_mono,180)
+            if webhook:
+                self.cog.bot.get_channel.assert_not_called()
+
+    async def test_exhausted_rate_limit_does_not_crash_next_scheduled_dispatch(self):
+        for webhook in (False,True):
+            self.cog = clock()
+            self.cog._clock_anchor = self.cog._last_activity_mono = self.now
+            if webhook:
+                self.cog.webhook = SimpleNamespace(send=AsyncMock())
+            sender = self.cog.webhook.send if webhook else self.cog.bot.get_channel.return_value.send
+            sender.side_effect = discord.RateLimited(2)
+            with patch("cogs.clock.asyncio.sleep",side_effect=self.elapse) as sleep:
+                self.assertFalse(await self.cog.post_dispatch())
+                self.assertEqual(sleep.await_count,3)
+                self.assertEqual(sender.await_count,3)
+                self.assertIsNone(self.cog.state["last_activity_at"])
+                if webhook:
+                    self.cog.bot.get_channel.assert_not_called()
+                sender.side_effect = None
+                await ClockCog.clock_loop.coro(self.cog)
+                self.assertEqual(sender.await_count,4)
+                self.assertIsNotNone(self.cog.state["last_activity_at"])
+
     async def test_scheduled_idle_check_waits_for_chain_and_uses_latest_activity(self):
         waiting, release = asyncio.Event(), asyncio.Event()
         real_sleep = asyncio.sleep

@@ -17,14 +17,12 @@ from discord import app_commands
 from discord.ext import commands, tasks
 import pda
 from newsfeed import Newsfeed, Transmission
+from pacing import DISPATCH_DELAY_RANGE
 
 log = logging.getLogger(__name__)
 
 STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
 DEFAULT_STATE: dict[str, Any] = {"day": 1, "hour": 12, "minute": 0, "channel_id": None, "paused": False, "last_activity_at": None}
-
-# Testing: set CLOCK_TEST_MINUTES=1 in .env to tick every minute instead of every 2-4 hours.
-TEST_INTERVAL_MINUTES = float(os.getenv("CLOCK_TEST_MINUTES", "0") or 0)
 
 def idle_window_seconds(value: str) -> float:
     try:
@@ -126,7 +124,6 @@ class ClockCog(commands.Cog):
         self.state = load_state()
         self.lock = asyncio.Lock()
         self.dispatch_lock = asyncio.Lock()
-        self._first_run = True
         self._clock_anchor = monotonic()
         last_activity = self.state["last_activity_at"]
         age = max(0, wall_time() - last_activity) if last_activity is not None else 0
@@ -194,14 +191,40 @@ class ClockCog(commands.Cog):
             self.state["last_activity_at"] = wall_time()
             save_state(self.state)
 
+    async def _send_with_retry(self, send, header: str, transmission: Transmission, **kwargs) -> None:
+        """discord.py handles normal 429s; bound retries for surfaced rate limits."""
+        for attempt in range(3):
+            message = await self._prepare_transmission(header, transmission)
+            try:
+                await send(embed=message, allowed_mentions=discord.AllowedMentions.none(), **kwargs)
+                return
+            except (discord.RateLimited, discord.HTTPException) as exc:
+                if not isinstance(exc, discord.RateLimited) and exc.status != 429:
+                    raise
+                retry_after = getattr(exc, "retry_after", None)
+                if retry_after is None:
+                    retry_after = getattr(exc.response, "headers", {}).get("Retry-After", 5)
+                try:
+                    delay = float(retry_after)
+                    if not math.isfinite(delay) or delay < 0:
+                        delay = 5
+                except (ValueError, TypeError):
+                    delay = 5
+                log.warning("PDA rate limited; respecting retry delay before further delivery.")
+                await asyncio.sleep(max(1, delay))
+                if attempt == 2:
+                    raise
+
     async def _post_transmission(self, header: str, transmission: Transmission) -> bool:
         """Retry the same turn via the bot channel when webhook delivery fails."""
         if self.webhook is not None:
             try:
-                message = await self._prepare_transmission(header, transmission)
-                await self.webhook.send(embed=message, username=transmission.speaker[:80],
-                                        allowed_mentions=discord.AllowedMentions.none(), wait=True)
-            except Exception:
+                await self._send_with_retry(self.webhook.send, header, transmission,
+                                            username=transmission.speaker[:80], wait=True)
+            except Exception as exc:
+                if isinstance(exc, discord.RateLimited) or (isinstance(exc, discord.HTTPException) and exc.status == 429):
+                    log.warning("PDA webhook still rate limited; deferring remaining conversation.")
+                    return False
                 # Delivery must not stop time progression, including transport errors.
                 # Do not log webhook exceptions: their URLs contain credentials.
                 log.warning("PDA webhook delivery failed; trying the configured bot channel.")
@@ -218,28 +241,22 @@ class ClockCog(commands.Cog):
             if channel is None:
                 channel = await self.bot.fetch_channel(channel_id)
             # Fetch/retry may take time: stamp the actual delivery attempt.
-            message = await self._prepare_transmission(header, transmission)
-            await channel.send(embed=message, allowed_mentions=discord.AllowedMentions.none())  # type: ignore[union-attr]
+            await self._send_with_retry(channel.send, header, transmission)
             await self._record_activity()
             return True
-        except (discord.HTTPException, AttributeError, OSError) as exc:
+        except (discord.HTTPException, discord.RateLimited, AttributeError, OSError) as exc:
             log.error("Could not post to channel %s: %s", channel_id, exc)
             return False
 
     # -- background loop ---------------------------------------------------
-    @tasks.loop(hours=3)
+    @tasks.loop(seconds=0)
     async def clock_loop(self) -> None:
-        # tasks.loop fires once immediately on start; skip that so a restart doesn't tick.
-        if self._first_run:
-            self._first_run = False
-        elif not self.state["paused"]:
+        # Wait after the preceding conversation completes, including on startup.
+        # tasks.loop's usual start-to-start timing could cause immediate catch-up
+        # dispatches when a long conversation exceeds the sampled interval.
+        await asyncio.sleep(random.uniform(*DISPATCH_DELAY_RANGE))
+        if not self.state["paused"]:
             await self.post_dispatch(idle_bump=True)
-        # Next tick in a random 2-4 real hours.
-        if TEST_INTERVAL_MINUTES > 0:
-            self.clock_loop.change_interval(minutes=TEST_INTERVAL_MINUTES)
-        else:
-            # Next tick in a random 2-4 real hours.
-            self.clock_loop.change_interval(hours=random.uniform(2, 4))
 
     @clock_loop.before_loop
     async def before_clock_loop(self) -> None:
