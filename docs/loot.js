@@ -1,6 +1,6 @@
 // Multipliers are relative weights, applied only for selected source modifiers.
 export const rarityLabel = value => value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-const categoryLabels = {junk:'Junk', tool:'Tool', money:'Money', parts:'Parts', medical:'Medical', mutant_parts:'Mutant Parts'};
+const categoryLabels = {junk:'Junk', tool:'Tool', money:'Money', parts:'Parts', medical:'Medical', mutant_parts:'Mutant Parts', mutant_meat:'Mutant Meat'};
 export const categoryLabel = value => categoryLabels[value] || (value ? rarityLabel(value) : 'Unknown');
 export const kg = value => `${Number(value.toFixed(3))} kg`;
 const rangeOK = r => r && Number.isSafeInteger(r.min) && Number.isSafeInteger(r.max) && r.min >= 1 && r.max >= r.min && r.max <= 100000;

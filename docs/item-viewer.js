@@ -28,8 +28,10 @@ function itemValue(value) {
   return String(value).trim();
 }
 
-function itemCard(item, category, icon) {
-  const card = itemElement('article', 'item-card');
+function itemCard(item, category, icon, open) {
+  const card = itemElement('button', 'item-card');
+  card.type = 'button';
+  card.addEventListener('click', () => open(item, category, icon));
   const visual = itemElement('div', 'item-visual');
   const placeholder = itemElement('span', 'item-placeholder', categoryLabel(category));
   visual.append(placeholder);
@@ -50,25 +52,51 @@ function itemCard(item, category, icon) {
   badges.append(itemElement('span', 'category-badge', categoryLabel(category)), rarity);
   info.append(itemElement('h3', '', item.name), itemElement('small', 'item-id', item.id), badges);
 
-  const details = itemElement('dl', 'item-details');
-  const fields = [
-    ['Weight', kg(item.weight_kg)],
-    ['Amount', item.amount && (item.amount.min === item.amount.max ?
-      item.amount.min : `${item.amount.min}–${item.amount.max}`)],
-    ['Tags', [item.tag, item.tags]],
-    ['Notes', [item.note, item.notes]],
-    ...Object.entries(gmFields).map(([key, label]) => [label, item[key]])
-  ];
-  for (const [label, value] of fields) {
-    const text = itemValue(value);
-    if (text) details.append(itemElement('dt', '', label), itemElement('dd', '', text));
-  }
-  info.append(details);
+  const summary = item.summary || item.note || item.description?.split(/[.!?]/)[0] || item.tag || categoryLabel(category);
+  info.append(itemElement('p', 'item-summary', summary), itemElement('small', '', kg(item.weight_kg)));
   card.append(visual, info);
   return card;
 }
 
-export function initItemViewer(items, icons) {
+export function initItemViewer(items, icons, feedback) {
+  const dialog = document.getElementById('item-dialog');
+  const content = document.getElementById('item-dialog-content');
+  const closeButton = document.getElementById('item-dialog-close');
+  let opener;
+  function close() { if (dialog.open) dialog.close(); }
+  closeButton.addEventListener('click', close);
+  dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+  dialog.addEventListener('close', () => { feedback('click'); opener?.focus(); });
+  function open(item, category, icon) {
+    opener = document.activeElement;
+    document.getElementById('item-dialog-title').textContent = item.name;
+    const visual = itemElement('div', 'item-visual item-dialog-visual');
+    const placeholder = itemElement('span', 'item-placeholder', categoryLabel(category));
+    visual.append(placeholder);
+    if (icon) {
+      const image = itemElement('img');
+      image.alt = '';
+      image.addEventListener('load', () => { image.classList.add('loaded'); placeholder.hidden = true; });
+      image.addEventListener('error', () => { image.remove(); placeholder.hidden = false; });
+      visual.append(image);
+      image.src = icon;
+    }
+    const details = itemElement('dl', 'item-details');
+    const fields = [
+      ['ID', item.id], ['Category', categoryLabel(category)], ['Rarity', rarityLabel(item.rarity)],
+      ['Weight', kg(item.weight_kg)],
+      ['Amount', item.amount && (item.amount.min === item.amount.max ? item.amount.min : `${item.amount.min}–${item.amount.max}`)],
+      ['Tags', [item.tag, item.tags]], ['Notes', [item.note, item.notes]],
+      ...Object.entries(gmFields).map(([key, label]) => [label, item[key]])
+    ];
+    for (const [label, value] of fields) {
+      const text = itemValue(value);
+      if (text) details.append(itemElement('dt', '', label), itemElement('dd', '', text));
+    }
+    content.replaceChildren(visual, details);
+    dialog.showModal();
+    feedback('click');
+  }
   const groups = Object.entries(items);
   const category = document.getElementById('item-category');
   const search = document.getElementById('item-search');
@@ -88,7 +116,7 @@ export function initItemViewer(items, icons) {
       const group = itemElement('section', 'item-group');
       const grid = itemElement('div', 'item-grid');
       for (const item of matches) {
-        grid.append(itemCard(item, key, Object.hasOwn(icons, item.id) ? icons[item.id] : null));
+        grid.append(itemCard(item, key, Object.hasOwn(icons, item.id) ? icons[item.id] : null, open));
       }
       group.append(itemElement('h2', '', categoryLabel(key)), grid);
       fragment.append(group);

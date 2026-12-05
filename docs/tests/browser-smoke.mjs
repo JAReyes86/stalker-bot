@@ -105,12 +105,13 @@ try{
         return {outer:document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth,
           height:device.getBoundingClientRect().height, before, scrolling:list.scrollTop>0,
           groups:list.querySelectorAll('.item-group').length, active:document.activeElement.id,
-          cards:list.querySelectorAll('.item-card').length};
+          cards:list.querySelectorAll('.item-card').length, tabRows:[...document.querySelectorAll('[role=tab]')].map(tab=>tab.getBoundingClientRect().top)};
       })()`);
       assert.equal(layout.outer,false);
+      assert.equal(new Set(layout.tabRows).size,1);
       assert.equal(layout.height,layout.before);
       assert.ok(layout.scrolling);
-      assert.equal(layout.groups,6);
+      assert.equal(layout.groups,Object.keys(tables.items).length);
       assert.equal(layout.cards,Object.values(tables.items).flat().length);
       assert.equal(layout.active,'tab-items');
       await evaluate("document.getElementById('tab-loot').click()");
@@ -129,7 +130,17 @@ try{
       const imageWidth=img.naturalWidth;
       const name=card.querySelector('h3').textContent;
       const placeholder=card.querySelector('.item-placeholder');
-      const details=Array.from(card.querySelectorAll('dt,dd'),element=>element.textContent);
+      const summary=card.querySelector('.item-summary')?.textContent;
+      card.click();
+      const dialog=document.getElementById('item-dialog');
+      const opened=dialog.open;
+      const details=Array.from(dialog.querySelectorAll('dt,dd'),element=>element.textContent);
+      document.getElementById('item-dialog-close').click();
+      const closed=!dialog.open;
+      card.click(); dialog.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      const backdropClosed=!dialog.open;
+      card.click(); dialog.dispatchEvent(new Event('cancel',{cancelable:true}));
+      if(dialog.open) dialog.close();
       img.dispatchEvent(new Event('error'));
       const brokenFallback=!img.isConnected&&!placeholder.hidden;
       const unassigned=${JSON.stringify(unassigned || null)};
@@ -139,16 +150,17 @@ try{
         const visual=document.querySelector('#item-list .item-visual');
         missingFallback=Boolean(visual?.querySelector('.item-placeholder:not([hidden])')&&!visual.querySelector('img'));
       }
-      return {medical,empty,imageWidth,name,details,brokenFallback,missingFallback};
+      return {medical,empty,imageWidth,name,details,brokenFallback,missingFallback,summary,opened,closed,backdropClosed};
     })()`);
     assert.equal(item.medical,'Medical');
     assert.equal(item.empty,'No items match your filters.');
     assert.equal(item.name,'Nokia 3310');
+    assert.ok(item.summary && item.opened && item.closed && item.backdropClosed);
     assert.ok(item.imageWidth>0);
     assert.ok(item.brokenFallback);
     if(unassigned)assert.ok(item.missingFallback);
     if(url.startsWith('http:')){
-      for(const text of ['Test description','0','Condition: Used','Portable','Damaged'])assert.ok(item.details.includes(text));
+      for(const text of ['Test description','0','Condition: Used','Portable','Damaged'])assert.ok(item.details.some(value=>value.includes(text)));
     }
     assert.deepEqual(errors,[]);
     console.log(`${url}: loot categories and species, Item viewer filters and icons, desktop and mobile shell, zero console errors`);

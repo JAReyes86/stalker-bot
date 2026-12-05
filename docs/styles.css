@@ -142,3 +142,16 @@ input[readonly]{color:var(--muted)}
   .item-filters { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
   .item-filters :is(input, select) { padding-inline: 6px; min-width: 0; }
 }
+
+/* Keep all modules on one row, with horizontal access on very narrow screens. */
+nav { grid-template-columns: repeat(4, minmax(max-content, 1fr)); overflow-x: auto; }
+nav button { white-space: nowrap; }
+.item-card { width: 100%; text-align: left; color: var(--text); }
+.item-summary { font-size: 11px; line-height: 1.4; margin: 6px 0; }
+#item-dialog { width: min(620px, 92vw); max-height: min(80dvh, 720px); padding: 0; color: var(--text); background: #1b201b; border: 1px solid #7e8759; overflow-y: auto; }
+#item-dialog::backdrop { background: #000b; }
+.item-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.item-dialog-header h2 { font-size: 17px; }
+#item-dialog-content { padding: 18px; overflow-wrap: anywhere; }
+.item-dialog-visual { width: 100px; margin-bottom: 15px; }
+#item-dialog .item-details { gap: 10px 14px; font-size: 12px; }

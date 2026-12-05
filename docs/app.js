@@ -64,7 +64,7 @@ async function loadData(){
   return {names,loot,catalog,icons};
 }
 const data=await loadData();
-initItemViewer(data.loot.data.items,data.icons.data);
+initItemViewer(data.loot.data.items,data.icons.data,pdaFeedback);
 const catalog=Object.fromEntries(Object.entries(data.catalog.data).flatMap(([category,items])=>Object.entries(items).map(([key,value])=>[`${category}:${key}`,value])));
 $('names-source').textContent=data.names.sample?'Bundled faction name samples':'Imported faction name pools';
 $('loot-source-status').textContent=data.loot.sample?'Bundled loot tables (offline fallback)':'Loaded data/loot_tables.json';

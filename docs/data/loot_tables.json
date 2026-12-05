@@ -1115,105 +1115,362 @@
         "name": "Anti-radiation drugs",
         "weight_kg": 0.05,
         "rarity": "uncommon",
-        "weight": 10
+        "weight": 10,
+        "description": "Mexaminum radiation protection drugs are common in the Zone. When used, this drug induces contraction of peripheral blood vessels and oxygen deprivation, which serve to treat and prevent radiation exposure.",
+        "stats": {
+          "effects": [
+            "Decreases HP by 5 on use",
+            "Fast use: 1 turn/s",
+            "Radiation: -303 mSv / turn (for 5 turns)"
+          ]
+        },
+        "summary": "Decreases HP by 5 on use"
       },
       {
         "id": "medkit",
         "name": "First-aid kit",
         "weight_kg": 0.3,
         "rarity": "common",
-        "weight": 14
+        "weight": 14,
+        "description": "A general purpose medical kit. Handy for treating injuries, wounds, chemical and thermal burns, and various types of poisoning.",
+        "stats": {
+          "effects": [
+            "Slow usage: 2 turn/s",
+            "Health Restoration: 60%",
+            "Radiation: -220 mSv / Turn (for 3 turns)"
+          ]
+        },
+        "summary": "Slow usage: 2 turn/s"
       },
       {
         "id": "medkit_army",
         "name": "Army medkit",
         "weight_kg": 0.35,
         "rarity": "uncommon",
-        "weight": 9
+        "weight": 9,
+        "description": "A specialized medical kit for providing first aid to combat casualties. It includes coagulants, painkillers, antibiotics, and immunostimulants, as well as a kit for removing bullets and fragments from the body. Primarily issued to army personnel such as Spetsnaz units venturing deep into the Zone and is popular among Duty forces.",
+        "stats": {
+          "effects": [
+            "Slow usage: 2 turn/s",
+            "Health Restoration: 100%",
+            "Radiation: -396 mSv / Turn (for 5 turns)",
+            "Removes bleeding",
+            "Increases stamina: +1 to initiative",
+            "Decreases damage received by 10%"
+          ]
+        },
+        "summary": "Slow usage: 2 turn/s"
       },
       {
         "id": "medkit_scientic",
         "name": "Scientific medkit",
         "weight_kg": 0.4,
         "rarity": "rare",
-        "weight": 5
+        "weight": 5,
+        "description": "A medical kit designed specifically for use in the Zone. It contains products for handling wounds as well as preventing the development of radiation poisoning and reducing accumulated radiation in the body.",
+        "stats": {
+          "effects": [
+            "Slow usage: 2 turn/s",
+            "Health Restoration: 100%",
+            "Radiation: -396 mSv / Turn (for 5 turns)",
+            "Removes bleeding",
+            "Immune to bleeding for 3 turns",
+            "Increased radiation resistance: +55%",
+            "Increased psychic resistance: +4%"
+          ]
+        },
+        "summary": "Slow usage: 2 turn/s"
       },
       {
         "id": "drug_caffeine",
         "name": "Caffeine tablets",
         "weight_kg": 0.04,
         "rarity": "common",
-        "weight": 14
+        "weight": 14,
+        "description": "Caffeine and sodium benzoate which cause the central nervous system to work with the highest effectiveness possible at a given time. These tablets reduce sleepiness to a large degree. Take two tablets at a time.",
+        "stats": {
+          "effects": [
+            "Stimulant",
+            "Fast use: 0.5 turn/s",
+            "Increases Stamina recovery for 4 turns: +1 initiative"
+          ]
+        },
+        "summary": "Stimulant"
       },
       {
         "id": "bandage",
         "name": "Bandages",
         "weight_kg": 0.05,
         "rarity": "common",
-        "weight": 18
+        "weight": 18,
+        "description": "A normal elastic bandage used to stop bleeding and prevent infection of wounds.",
+        "stats": {
+          "effects": [
+            "Fast use: 1 turn/s",
+            "Removes bleeding after 2 turns"
+          ]
+        },
+        "summary": "Fast use: 1 turn/s"
       },
       {
         "id": "tourniquet",
         "name": "Tourniquet",
         "weight_kg": 0.08,
         "rarity": "common",
-        "weight": 14
+        "weight": 14,
+        "description": "A haemostatic rubber tourniquet, allowing the user to stop bleeding.",
+        "stats": {
+          "effects": [
+            "Fast use: 1 turn/s",
+            "Removes bleeding instantly"
+          ]
+        },
+        "summary": "Fast use: 1 turn/s"
       },
       {
         "id": "drug_psy_blockade",
         "name": "Psy-block",
         "weight_kg": 0.05,
         "rarity": "rare",
-        "weight": 5
+        "weight": 5,
+        "description": "A drug that blocks avalanche-like nerve impulses. Consumption has been noted to induce short-term loss of all emotion. Used exclusively in the Zone to counteract the effects of anomalous psy-fields.",
+        "stats": {
+          "effects": [
+            "Multiple use: 3 uses",
+            "Increases psychic resistance for 20 turns / use"
+          ]
+        },
+        "summary": "Multiple use: 3 uses"
       },
       {
         "id": "drug_radioprotector",
         "name": "Radioprotectant",
         "weight_kg": 0.05,
         "rarity": "uncommon",
-        "weight": 9
+        "weight": 9,
+        "description": "B190 Indraline radioprotectant included in medkits issued to nuclear powerplant personnel. Reduces the effects of gamma radiation on live tissue. Best consumed before exposure, as effects are not instant, but last a long time compared to other radioprotectant drugs.",
+        "stats": {
+          "effects": [
+            "Multiple use: 2 uses",
+            "Slow usage: 2 turn/s to take effect",
+            "Increases Radiation resistance greatly for 20 turns"
+          ]
+        },
+        "summary": "Multiple use: 2 uses"
       },
       {
         "id": "drug_sleepingpills",
         "name": "027 R pills (sleeping pills)",
         "weight_kg": 0.04,
         "rarity": "common",
-        "weight": 11
+        "weight": 11,
+        "description": "A packet of Alprazolam 0.25 mg tablets, also known as 027 R. This drug is known among chemists for its ability to reduce depression, anxiety, and panic disorders. Invaluable for anyone exploring Yantar, Radar, or the Red Forest. Side effects include sleepiness. Best taken with water, but some stalkers opt for caffeine instead.",
+        "stats": {
+          "effects": [
+            "Induces sleepiness immediately upon consumption",
+            "Slightly increases psychic resistance"
+          ]
+        },
+        "summary": "Induces sleepiness immediately upon consumption"
       },
       {
         "id": "stimpack",
         "name": "Improvised stimpack",
         "weight_kg": 0.08,
         "rarity": "uncommon",
-        "weight": 9
+        "weight": 9,
+        "description": "Improvised stimpacks are popular among novice Zoners as they are easy to obtain and inexpensive. Produced in the Zone from commonly available ingredients without proper equipment and purification.",
+        "stats": {
+          "effects": [
+            "Fast use: 1 turn/s",
+            "Health Restoration: +50%",
+            "Satiety: -16%"
+          ]
+        },
+        "summary": "Fast use: 1 turn/s"
       },
       {
         "id": "stimpack_army",
         "name": "Military stimpack",
         "weight_kg": 0.09,
         "rarity": "rare",
-        "weight": 5
+        "weight": 5,
+        "description": "Military-grade stims rarely seen by actual soldiers, yet readily available on the black market. They work much faster and harder than makeshift variants in emergencies, though the high-density formula causes extreme dizziness and hunger.",
+        "stats": {
+          "effects": [
+            "Fast use: 1 turn/s",
+            "Health Restoration: +90%",
+            "Increased health regeneration for 1 turn",
+            "Satiety: -20%"
+          ]
+        },
+        "summary": "Fast use: 1 turn/s"
       },
       {
         "id": "stimpack_scientic",
         "name": "Scientific stimpack",
         "weight_kg": 0.1,
         "rarity": "very_rare",
-        "weight": 3
+        "weight": 3,
+        "description": "Lab-grade stims developed for researchers working inside the Zone, tuned more for stability and endurance than sheer combat kick. Still rough on the system once the compounds wear off, leaving you drained or rattled.",
+        "stats": {
+          "effects": [
+            "Fast use: 1 turn/s",
+            "Health Restoration: +95%",
+            "Increased health regeneration for 2 turns",
+            "Satiety: -20%"
+          ]
+        },
+        "summary": "Fast use: 1 turn/s"
       },
       {
         "id": "yadulin",
         "name": "Yadulin",
         "weight_kg": 0.06,
         "rarity": "uncommon",
-        "weight": 10
+        "weight": 10,
+        "description": "A semi-drug based on morphine. It allows the user to quickly dull pain and increase the production of adrenaline, aiding the user in withstanding even the most intense of battles.",
+        "stats": {
+          "effects": [
+            "Health Restoration: +30%"
+          ]
+        },
+        "summary": "Health Restoration: +30%"
       },
       {
         "id": "akvatabs",
         "name": "Akvatabs",
         "weight_kg": 0.03,
         "rarity": "common",
-        "weight": 15
+        "weight": 15,
+        "description": "Small plastic container with pills intended for disinfecting water containing harmful bacteria and viruses.",
+        "stats": {
+          "effects": [
+            "Radiation: -52 mSv / turn (for 1 turn)"
+          ]
+        },
+        "summary": "Radiation: -52 mSv / turn (for 1 turn)"
+      },
+      {
+        "id": "antirad_cystamine",
+        "name": "Cystamine",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "A substance functioning as a radioprotector, used to weaken the effects of radiation on the body.",
+        "stats": {
+          "effects": [
+            "Fast use: 0.5 turn/s",
+            "Increases Radiation resistance for 8 turns"
+          ]
+        },
+        "summary": "Fast use: 0.5 turn/s"
+      },
+      {
+        "id": "antirad_kalium",
+        "name": "Potassium Iodide",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "A pharmacological compound used in the Zone as a cheap means of countering the effects of radiation in the body.",
+        "stats": {
+          "effects": [
+            "Fast use: 0.5 turn/s",
+            "Decreases HP by 8 on use.",
+            "Radiation: -460 mSv / turn (for 3 turns)"
+          ]
+        },
+        "summary": "Fast use: 0.5 turn/s"
+      },
+      {
+        "id": "antiemetic",
+        "name": "Etperazine",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "Anti-inflammatory tablets that are neuroleptics—an antipsychotic agent that provides antiallergic, sedative, myorelaxing, antiemetic, weak anticholinergic, hypotensive, and hypothermic actions.",
+        "stats": {
+          "effects": [
+            "Fast use: 0.5 turn/s",
+            "Increases Stamina recovery for 5 turns: +1 initiative",
+            "Increases Chemical resistance for 5 turns"
+          ]
+        },
+        "summary": "Fast use: 0.5 turn/s"
+      },
+      {
+        "id": "antibio_sulfad",
+        "name": "Sulfedimethoxine",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "Sulfanilamide medication, effective against gram-positive and gram-negative bacteria. Used to treat various diseases contracted from bacteria. Adverse effects include headaches, digestive disorders, skin rashes, fevers, and leukopenia. The effects are long-lasting.",
+        "stats": {
+          "effects": [
+            "Decreases HP by 2 on use for 15 turns"
+          ]
+        },
+        "summary": "Decreases HP by 2 on use for 15 turns"
+      },
+      {
+        "id": "antibio_chlor",
+        "name": "Tetracycline",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "An antibiotic. Crystalline powder of golden yellow color, bitter taste, soluble in water.",
+        "stats": {
+          "effects": [
+            "Multiple use: 2 uses"
+          ]
+        },
+        "summary": "Multiple use: 2 uses"
+      },
+      {
+        "id": "drug_coagulant",
+        "name": "Vinca",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "The main purpose of this drug is to increase blood coagulation speed. In great demand among stalkers who want slow-healing wounds and lacerations inflicted by mutants to close up faster.",
+        "stats": {
+          "effects": [
+            "Multiple use: 2 uses",
+            "Decreases the damage dealt by bleeding for 10 turns",
+            "Removes bleeding after 2 turns"
+          ]
+        },
+        "summary": "Multiple use: 2 uses"
+      },
+      {
+        "id": "glucose",
+        "name": "Large Glucose Shot",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "Glucose shots are used in cases of severe diabetic hypoglycemia, but can also be employed as a stimulant. Instant induction of carbs entails a rapid boost of energy, and due to its convenient means of administration, can be used in combat situations.",
+        "stats": {
+          "effects": [
+            "Fast use: 0.5 turn/s",
+            "Satiety: +40%"
+          ]
+        },
+        "summary": "Fast use: 0.5 turn/s"
+      },
+      {
+        "id": "glucose_s",
+        "name": "Small Glucose Shot",
+        "weight_kg": 0.1,
+        "rarity": "uncommon",
+        "weight": 5,
+        "description": "Glucose shots are used in cases of severe diabetic hypoglycemia, but can also be employed as a stimulant. Instant induction of carbs entails a rapid boost of energy, and due to its convenient means of administration, can be used in combat situations.",
+        "stats": {
+          "effects": [
+            "Fast use: 0.5 turn/s",
+            "Satiety: +20%"
+          ]
+        },
+        "summary": "Fast use: 0.5 turn/s"
       }
     ],
     "mutant_parts": [
@@ -1544,6 +1801,92 @@
         "weight_kg": 0.09,
         "rarity": "common",
         "weight": 15
+      }
+    ],
+    "mutant_meat": [
+      {
+        "id": "mutant_part_boar_chop",
+        "name": "Boar chop",
+        "weight_kg": 1.0,
+        "rarity": "common",
+        "weight": 10,
+        "description": "The most popular meat in the Zone. While nutritious and hardly contaminated, do not eat raw.",
+        "summary": "Low tier mutant meat. Cookable.",
+        "stats": {
+          "tier": "Low tier mutant meat",
+          "preparation": "Cookable",
+          "radiation": "Radiation: +715 mSv"
+        }
+      },
+      {
+        "id": "mutant_part_chimera_meat",
+        "name": "Chimera meat",
+        "weight_kg": 1.0,
+        "rarity": "rare",
+        "weight": 5,
+        "description": "A heavy chunk of chimera meat. Considered one of the most dangerous, their meat is highly valued by veteran stalkers willing to buy it for fairly high prices. Do not eat raw.",
+        "summary": "High tier mutant meat. Cookable.",
+        "stats": {
+          "tier": "High tier mutant meat",
+          "preparation": "Cookable",
+          "radiation": "Radiation: +840 mSv"
+        }
+      },
+      {
+        "id": "mutant_part_dog_meat",
+        "name": "Dog meat",
+        "weight_kg": 1.0,
+        "rarity": "common",
+        "weight": 10,
+        "description": "The meat of mutant dogs are often used as an alternative to the more popular boar meat. Do not eat raw.",
+        "summary": "Low tier mutant meat. Cookable.",
+        "stats": {
+          "tier": "Low tier mutant meat",
+          "preparation": "Cookable",
+          "radiation": "Radiation: +255 mSv"
+        }
+      },
+      {
+        "id": "mutant_part_flesh_meat",
+        "name": "Flesh meat",
+        "weight_kg": 1.0,
+        "rarity": "common",
+        "weight": 10,
+        "description": "A popular choice in the Zone, flesh meat has a good taste and high nutritional value. Do not eat raw.",
+        "summary": "Low tier mutant meat. Cookable.",
+        "stats": {
+          "tier": "Low tier mutant meat",
+          "preparation": "Cookable",
+          "radiation": "Radiation: +755 mSv"
+        }
+      },
+      {
+        "id": "mutant_part_krovosos_meat",
+        "name": "Bloodsucker meat",
+        "weight_kg": 1.0,
+        "rarity": "rare",
+        "weight": 5,
+        "description": "Bloodsucker meat is stringy and thus not suited for eating. Do not eat raw.",
+        "summary": "High tier mutant meat. Cookable.",
+        "stats": {
+          "tier": "High tier mutant meat",
+          "preparation": "Cookable",
+          "radiation": "Radiation: +696 mSv"
+        }
+      },
+      {
+        "id": "mutant_part_psevdodog_meat",
+        "name": "Pseudodog meat",
+        "weight_kg": 1.0,
+        "rarity": "common",
+        "weight": 10,
+        "description": "Pseudodog meat is a common dietary supplement in the Zone. Tasty, with high nutritional value, a popular choice among stalkers. Do not eat raw.",
+        "summary": "Low tier mutant meat. Cookable.",
+        "stats": {
+          "tier": "Low tier mutant meat",
+          "preparation": "Cookable",
+          "radiation": "Radiation: +290 mSv"
+        }
       }
     ]
   },
