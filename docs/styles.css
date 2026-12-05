@@ -146,6 +146,11 @@ input[readonly]{color:var(--muted)}
 /* Keep all modules on one row, with horizontal access on very narrow screens. */
 nav { grid-template-columns: repeat(4, minmax(max-content, 1fr)); overflow-x: auto; }
 nav button { white-space: nowrap; }
+html, body { height: 100vh; height: 100dvh; overflow: hidden; }
+nav { overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+nav::-webkit-scrollbar { display: none; }
+nav button:active { transform: none; }
+.panel-body, .roster-stack, .roll-log, .item-list { scrollbar-gutter: stable; }
 .item-card { width: 100%; text-align: left; color: var(--text); }
 .item-summary { font-size: 11px; line-height: 1.4; margin: 6px 0; }
 #item-dialog { width: min(620px, 92vw); max-height: min(80dvh, 720px); padding: 0; color: var(--text); background: #1b201b; border: 1px solid #7e8759; overflow-y: auto; }

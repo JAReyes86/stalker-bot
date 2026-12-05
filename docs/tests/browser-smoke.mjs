@@ -97,6 +97,37 @@ try{
     assert.match(copied,/PDA RECOVERY/);assert.match(copied,/Total haul weight: .* kg/);assert.match(copied,/× Zombie hand/);
     for(const [width,height] of [[1240,820],[360,640]]){
       await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+      const stability=await evaluate(`(async()=>{
+        const tabs=[...document.querySelectorAll('[role=tab]')];
+        const frame=document.querySelector('.device'),nav=document.querySelector('nav');
+        const measure=()=>[frame,nav].flatMap(element=>{
+          const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+        });
+        const baseline=measure(),samples=[];
+        for(let i=0;i<24;i++){
+          if(i%2===0)tabs[i%4].click();
+          else tabs[(i-1)%4].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+          samples.push({geometry:measure(),x:scrollX,y:scrollY,
+            htmlOverflow:getComputedStyle(document.documentElement).overflow,
+            bodyOverflow:getComputedStyle(document.body).overflow,
+            navOverflow:getComputedStyle(nav).overflowY,
+            clientWidth:document.documentElement.clientWidth,innerWidth});
+          await new Promise(requestAnimationFrame);
+          samples.push({geometry:measure(),x:scrollX,y:scrollY,
+            htmlOverflow:getComputedStyle(document.documentElement).overflow,
+            bodyOverflow:getComputedStyle(document.body).overflow,
+            navOverflow:getComputedStyle(nav).overflowY,
+            clientWidth:document.documentElement.clientWidth,innerWidth});
+        }
+        return {baseline,samples};
+      })()`);
+      for(const sample of stability.samples){
+        assert.deepEqual(sample.geometry,stability.baseline);
+        assert.equal(sample.x,0);assert.equal(sample.y,0);
+        assert.equal(sample.htmlOverflow,'hidden');assert.equal(sample.bodyOverflow,'hidden');
+        assert.equal(sample.navOverflow,'hidden');
+        assert.equal(sample.clientWidth,sample.innerWidth);
+      }
       const layout=await evaluate(`(()=>{
         const device=document.querySelector('.device'),before=device.getBoundingClientRect().height;
         document.getElementById('tab-roster').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
