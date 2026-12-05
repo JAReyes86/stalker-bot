@@ -31,14 +31,14 @@ class PoolTests(unittest.TestCase):
         self.write("docs/data", "pda_chatter.json", shared)
         self.assertEqual(load_pool("pda_chatter.json", valid_chatter, self.root), self.chatter)
 
-    def test_missing_invalid_and_corrupt_data_pool_use_docs(self):
+    def test_missing_invalid_and_corrupt_data_pool_uses_builtin_fallback(self):
         self.write("docs/data", "pda_chatter.json", self.chatter)
         path = self.root / "data/pda_chatter.json"
         path.parent.mkdir(parents=True)
         for content in (None, "{", "[]", '{"entries": []}', '\ufffd'):
             if content is not None:
                 path.write_text(content, encoding="utf-8")
-            self.assertEqual(load_pool("pda_chatter.json", valid_chatter, self.root), self.chatter)
+            self.assertEqual(load_pool("pda_chatter.json", valid_chatter, self.root), {})
 
     def test_missing_pools_keep_builtin_chatter(self):
         speaker, text = Newsfeed(self.root).transmission()
@@ -46,11 +46,11 @@ class PoolTests(unittest.TestCase):
         self.assertIn(text, FLAVOR)
 
     def test_faction_speaker_uses_moniker_or_first_and_last(self):
-        self.write("docs/data", "npc_names.json", self.names)
-        self.write("docs/data", "pda_chatter.json", self.chatter)
+        self.write("data", "npc_names.json", self.names)
+        self.write("data", "pda_chatter.json", self.chatter)
         self.assertEqual(Newsfeed(self.root).transmission(), ("loner speaker", "Hello Zone."))
         self.names["factions"]["loner"].update(first=["Юрий"], last=["Volkov"])
-        self.write("docs/data", "npc_names.json", self.names)
+        self.write("data", "npc_names.json", self.names)
         self.assertEqual(Newsfeed(self.root).transmission(), ("Юрий Volkov", "Hello Zone."))
 
     def test_chatter_works_without_names(self):

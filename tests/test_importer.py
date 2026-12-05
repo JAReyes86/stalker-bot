@@ -134,11 +134,9 @@ function DynamicNewsManager:StartGroupConversation()
             bad = {**chatter, 'conversations': [{**chatter['conversations'][0], **change}]}
             self.assertFalse(valid_chatter(bad))
 
-    def test_checked_in_pools_validate_and_web_only_mirrors_names(self):
+    def test_checked_in_pools_validate(self):
         root = Path(__file__).resolve().parents[1]
         names = json.loads((root/'data/npc_names.json').read_text(encoding='utf-8'))
         chatter = json.loads((root/'data/pda_chatter.json').read_text(encoding='utf-8'))
         self.assertTrue(valid_names(names))
         self.assertTrue(valid_chatter(chatter))
-        self.assertEqual(names,json.loads((root/'docs/data/npc_names.json').read_text(encoding='utf-8')))
-        self.assertFalse((root/'docs/data/pda_chatter.json').exists())

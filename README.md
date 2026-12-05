@@ -1,25 +1,6 @@
-# StalkerWeb and StalkerBot
+# StalkerBot
 
-See the [changelog](CHANGELOG.md) for project milestones, features, and fixes.
-
-Two independent parts support the S.T.A.L.K.E.R. tabletop game:
-
-- **StalkerWeb (`docs/`)** is the static GitHub Pages app for interactive tabletop tools: looting and harvesting, dice rolls and checks, armor/penetration calculations, and NPC generation. Tabletop interaction belongs here.
-- **StalkerBot (`bot.py`)** is a lightweight Discord daemon that advances the campaign Zone clock and posts automated ambient chatter to `#pda-newsfeed`. It has no combat, attack, loot, character, inventory, or dice commands and needs no SQLite database.
-
-The browser's displayed clock is real time in Europe/Kyiv; the bot maintains its own persistent campaign day and hour. There is no live clock synchronization between the two apps.
-
-## StalkerWeb
-
-For a local preview, run from the repository root:
-
-```bash
-python -m http.server 8000 --bind 127.0.0.1
-```
-
-Open [StalkerWeb locally](http://localhost:8000/docs/). The app runs entirely in the browser without the Discord daemon.
-
-For GitHub Pages, publish the repository's `docs/` directory from your deployment branch. The existing `docs/data-manifest.json` controls public datasets; deployments without imported pools use the bundled samples. For an explicitly packaged site, the existing `python docs/build.py` command copies assets and allowlisted root `data/*.json` files to `dist/`, which can be published as a Pages artifact. See [the web documentation](docs/README.md) for JSON contracts.
+StalkerBot advances the campaign Zone clock and posts ambient chatter to Discord. [StalkerWeb](https://jareyes86.github.io/stalker-web/), the browser tabletop companion, lives in a separate checkout and uses the current time in Europe/Kyiv. See [CHANGELOG.md](CHANGELOG.md) for project history and [SPLIT-CHECKLIST.md](SPLIT-CHECKLIST.md) for the publishing handoff.
 
 ## StalkerBot setup
 
@@ -88,14 +69,14 @@ Run the repeatable, dependency-free importer from any directory:
 python scripts/build_pda_data.py
 ```
 
-It discovers XML and Lua `.script` files beneath nested, case-insensitive `gamedata` directories in both reference mods. It recognizes the shipped `Ultimaate Dialogue Expansion 2.1` spelling. Use `--source PATH`, `--output PATH`, `--web PATH` or `--no-web` for other locations. Source packs are local reference material ignored by Git; generated pools are checked in so hosting does not require the packs. Restart the bot after rebuilding.
+It discovers XML and Lua `.script` files beneath nested, case-insensitive `gamedata` directories in both reference mods. It recognizes the shipped `Ultimaate Dialogue Expansion 2.1` spelling. Use `--source PATH` and `--output PATH` for other locations. To explicitly update a separate web checkout, pass `--web PATH` pointing to its `docs/` directory; `--no-web` suppresses that optional export. Source packs are local reference material ignored by Git; generated pools are checked in so hosting does not require the packs. Restart the bot after rebuilding.
 
 Generated files:
 
 - `data/npc_names.json`: twelve faction pools, with compatible first/last subgroups preserving military titles, Monolith categories and UNISG ranks. The mod's “last name” slots often contain nicknames rather than surnames. Missing factions receive a network-style moniker fallback.
 - `data/pda_chatter.json`: autonomous dispatches plus structured ordered conversations, including source string IDs, faction, speaker roles, eligible ranks, topic metadata and reply delays.
 - `data/pda_import_report.json`: file/encoding inventory, Lua function and translation-prefix references, name subgroup counts, character profile faction/rank/generator mappings, duplicate count and an index of dialogue/news strings with source paths. Non-broadcast quest, player-reputation and utility strings remain available here for inspection.
-- `docs/data/npc_names.json`: identical names for the web roster. The importer updates its manifest; chatter stays in the bot's data directory.
+- With `--web PATH`, `PATH/data/npc_names.json` is also updated for the web roster, along with its manifest; chatter stays in the bot data directory.
 
 The current source import reads **58 XML files and 3 scripts**, yielding **45,375 unique strings**, **1,622 single dispatches**, and **947 conversations** (758 alternating and 189 group). There are 34 character profile fragments and 84 repeated string IDs; deterministic path order and the last definition resolve duplicates. One incomplete chain is omitted. `dialogs.script` contains actor quest conditions; `ui_mm_faction_select.script` maps factions to name subsets; `dynamic_news_manager.script` defines the two supported ambient conversation flows.
 
@@ -103,7 +84,7 @@ The importer decodes UTF-8/BOM, UTF-16 and declared legacy encodings (with CP125
 
 At each dispatch the bot has a 50% chance to select an imported conversation when one is available. The Lua `ProcessConversationTurn` flow alternates two persistent speakers with configurable **2–4 second** reply delays, substituting speaker name/first-name tokens. `StartGroupConversation` assigns a distinct speaker to the opener and every numbered response, with the same **2–4 second** reply gaps; those responses are sequential turns, not alternative reply choices. Names stay within the conversation's faction and compatible title subgroup. Speaker rank metadata uses the source's novice/trainee/experienced eligibility. Whole conversations are serialized to prevent overlapping chains; failed delivery aborts the remaining replies. Time corrections always use one dispatch. Every line receives its RP timestamp just before its delivery attempt, including a refreshed timestamp if webhook fallback takes time. Lua actor position, reputation, live NPC selection and topic cooldown simulation are not run outside the game.
 
-The bot prefers root `data/` pools, falls back to `docs/data/` for older installations, then uses built-in ambient chatter/network names. JSON is validated before use. Both channel and `PDA_WEBHOOK_URL` delivery support chains; a webhook failure retries that same turn through the configured channel. No live Discord messages are sent by the offline tests.
+The bot loads its own `data/` pools and uses built-in ambient chatter/network names if they are missing or invalid. For older installations, copy any needed pools from `docs/data/` to the bot’s `data/` directory. JSON is validated before use. Both channel and `PDA_WEBHOOK_URL` delivery support chains; a webhook failure retries that same turn through the configured channel. No live Discord messages are sent by the offline tests.
 
 ## Compact PDA dispatches and faction patches
 
@@ -123,7 +104,7 @@ Set `PDA_PATCH_BASE_URL` in `.env` to the **publicly accessible directory contai
 PDA_PATCH_BASE_URL=https://raw.githubusercontent.com/OWNER/REPO/BRANCH/assets/patches
 ```
 
-A static host can use any equivalent HTTP(S) directory URL. Files must be published at that location; a local path cannot be used by Discord. GitHub Pages publishing only `docs/` does not automatically publish the root `assets/` folder: host/copy the patches into your published site before using its URL. The formatter appends the filename, checks that the local mapped asset exists, and rejects invalid URLs. Unset/invalid base URLs, missing local files, and factions without patches produce text-only author rows. Remote hosting availability is controlled by your host and is not probed by the bot. An optional `icon_url` on a standalone chatter entry takes precedence when it is a valid HTTP(S) URL; otherwise the faction patch is used.
+A static host can use any equivalent HTTP(S) directory URL. Files must be published at that location; a local path cannot be used by Discord. Publish the bot’s patch files at the configured URL before enabling icons. The formatter appends the filename, checks that the local mapped asset exists, and rejects invalid URLs. Unset/invalid base URLs, missing local files, and factions without patches produce text-only author rows. Remote hosting availability is controlled by your host and is not probed by the bot. An optional `icon_url` on a standalone chatter entry takes precedence when it is a valid HTTP(S) URL; otherwise the faction patch is used.
 
 All 11 supplied `.webp` patches were visually inspected. Mapping, labels, accent colours, aliases and an optional future emoji tag slot live in **`factions.py`**, under `FACTION_STYLES`. To swap a patch, change its `patch` filename there and publish the replacement asset. Files are relative to `assets/patches/`:
 
@@ -155,13 +136,11 @@ Chatter advances RP time at one minute per elapsed real minute, retaining sub-mi
 
 | Path | Purpose |
 | --- | --- |
-| `docs/` | StalkerWeb assets, browser tools and public data |
 | `bot.py` | Daemon startup and guild command synchronization |
 | `cogs/clock.py` | Clock persistence, scheduling, status/GM commands and delivery |
 | `newsfeed.py` | Imported JSON validation, speaker selection and conversation planning |
 | `pda.py` | PDA styling and private command/error replies |
 | `data/state.json` | Runtime clock and configured channel (ignored by Git) |
-| `data/items.json`, `data/loot_tables.json` | Public tabletop datasets retained for StalkerWeb |
 | `tests/` | Offline daemon and JSON pool tests |
 
 Old SQLite files are no longer opened or modified. Existing local campaign databases are left on disk for archival purposes; no inventory/combat schema or queries remain in the daemon.
@@ -169,15 +148,14 @@ Old SQLite files are no longer opened or modified. Existing local campaign datab
 ## Verification
 
 ```bash
-python -m compileall -q bot.py cogs pda.py newsfeed.py factions.py pacing.py scripts
+python -m compileall -q bot.py cogs pda.py newsfeed.py factions.py pacing.py bot_config.py scripts
 python -m unittest discover -s tests -v
-node --test docs/tests/*.test.js
 ```
 
-Python tests cover importer discovery/encoding/recovery, source flow adapters, generated pool contracts, stable speakers, delays, serialized chains, clock behavior and mocked channel/webhook delivery. Browser tests cover tabletop calculations and the three-tab/no-feed contract. A local browser smoke test verified loot generation, dice rolls and imported roster generation with no console warnings or errors.
+Python tests cover importer discovery/encoding/recovery, source flow adapters, generated pool contracts, stable speakers, delays, serialized chains, clock behavior and mocked channel/webhook delivery.
 
 Pacing settings are read on startup by `pacing.py`; restart the bot after changing them. Each min/max pair must be finite, positive seconds with min ≤ max; invalid pairs fall back together to their defaults. Runtime reply pacing overrides the Lua-derived timing metadata in imported JSON while preserving that metadata for source inspection. Normal Discord 429 handling remains inside discord.py. Surfaced 429/`RateLimited` errors additionally receive up to three send attempts, respecting `Retry-After`/`retry_after`, refreshing the RP timestamp per attempt, and aborting the remaining chain on exhaustion. Exhausted webhook rate limits defer delivery rather than bypassing the limit through the bot channel; later scheduled dispatches continue normally.
 
 ### Visual bot configuration
 
-In StalkerWeb, open **Settings**, adjust the timing values, and download `bot_config.json`. Place it beside `bot.py` on the bot host. The bot rereads the file as it schedules dispatches and conversations; a currently scheduled delay finishes before changes take effect. Missing, malformed, or invalid values fall back to the existing defaults (including configured pacing environment values). The JSON file takes precedence over those environment values for valid fields. The idle threshold is checked at the next scheduled dispatch, not continuously. Channel selection remains `/setchannel`; faction filters are not currently supported. Discord rate-limit backoff remains enabled.
+In [StalkerWeb](https://jareyes86.github.io/stalker-web/), open **Settings**, adjust the timing values, and download `bot_config.json`. Place it beside `bot.py` on the bot host. The bot rereads the file as it schedules dispatches and conversations; a currently scheduled delay finishes before changes take effect. Missing, malformed, or invalid values fall back to the existing defaults (including configured pacing environment values). The JSON file takes precedence over those environment values for valid fields. The idle threshold is checked at the next scheduled dispatch, not continuously. Channel selection remains `/setchannel`; faction filters are not currently supported. Discord rate-limit backoff remains enabled.

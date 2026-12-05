@@ -10,6 +10,10 @@ Unreleased, then move them into a dated release or milestone when delivered.
 
 ## [Unreleased]
 
+### Changed
+
+- Split StalkerBot and StalkerWeb into standalone repositories with independent runtime data.
+
 ### Added
 
 - This repository-wide changelog and a link from the root README.

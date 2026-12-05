@@ -73,8 +73,8 @@ def valid_conversation(c: Any) -> bool:
 
 
 def load_pool(filename: str, validate: Callable[[Any], bool], root: Path = ROOT) -> dict:
-    """Prefer bot data/; absent, corrupt or invalid pools fall back to docs/data/."""
-    for directory in (root / "data", root / "docs" / "data"):
+    """Load bot data/; absent, corrupt or invalid pools use built-in fallbacks."""
+    for directory in (root / "data",):
         path = directory / filename
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

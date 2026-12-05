@@ -232,13 +232,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=ROOT / 'STALKER RP FILES')
     parser.add_argument('--output', type=Path, default=ROOT / 'data')
-    parser.add_argument('--web', type=Path, default=ROOT / 'docs', help='Roster name mirror destination')
+    parser.add_argument('--web', type=Path, default=None, help='Optional StalkerWeb docs directory for roster names')
     parser.add_argument('--no-web', action='store_true')
     args = parser.parse_args()
     names, chatter, report = build(args.source)
     for name, data in [('npc_names.json', names), ('pda_chatter.json', chatter), ('pda_import_report.json', report)]:
         write_json(args.output / name, data)
-    if not args.no_web:
+    if args.web and not args.no_web:
         write_json(args.web / 'data' / 'npc_names.json', names)
         manifest_path = args.web / 'data-manifest.json'
         manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
