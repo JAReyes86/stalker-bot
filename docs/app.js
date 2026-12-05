@@ -1,5 +1,5 @@
 import {factions, sampleNames, sampleLoot} from './sample-data.js';
-import {pick, rollDice, penetration, generateLoot, validLoot} from './engine.js';
+import {pick, rollDice, penetration, artifactHunt, encounterCheck, generateLoot, validLoot} from './engine.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls, text) => { const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; return e; };
@@ -65,7 +65,28 @@ function doRoll(expression,modifier){try{const result=rollDice(expression,modifi
 $('dice-form').addEventListener('submit',e=>{e.preventDefault();doRoll($('dice-expression').value,Number($('dice-modifier').value));});
 document.querySelectorAll('[data-dice]').forEach(button=>button.addEventListener('click',()=>{$('dice-expression').value=button.dataset.dice;doRoll(button.dataset.dice,Number($('dice-modifier').value));}));
 $('skill-form').addEventListener('submit',e=>{e.preventDefault();const dc=Number($('skill-dc').value),r=rollDice('d20',Number($('skill-mod').value));logRoll(`Skill check vs. DC ${dc}`,r.total,`${r.detail} · ${r.total>=dc?'SUCCESS':'FAILURE'}`);});
-$('armor-form').addEventListener('submit',e=>{e.preventDefault();const pen=Number($('armor-pen').value),br=Number($('armor-br').value),r=penetration(pen,br);logRoll(r.label,`Δ ${r.delta}`,`PEN ${pen} − BR ${br} · ${r.damage}% damage before plate effects`);});
+$('system-armor').addEventListener('submit',e=>{e.preventDefault();const pen=Number($('armor-pen').value),br=Number($('armor-br').value),r=penetration(pen,br);logRoll(r.label,`Δ ${r.delta}`,`PEN ${pen} − BR ${br} · ${r.damage}% damage before plate effects`);});
+const systemIds=['standard','armor','artifact','encounter'];
+$('roll-system').addEventListener('change',()=>{
+  for(const id of systemIds)$(`system-${id}`).hidden=id!==$('roll-system').value;
+  document.querySelector('.system-forms').scrollTop=0;
+});
+$('artifact-tier').addEventListener('change',()=>{
+  const custom=$('artifact-tier').value==='custom';
+  $('artifact-dc').readOnly=!custom;
+  if(!custom)$('artifact-dc').value=$('artifact-tier').value;
+});
+$('system-artifact').addEventListener('submit',e=>{
+  e.preventDefault();
+  const dc=Number($('artifact-dc').value),r=artifactHunt(Number($('artifact-mod').value),dc);
+  logRoll('Artifact sweep',r.total,`${r.detail} · DC ${dc} · ${r.outcome}`);
+});
+$('system-encounter').addEventListener('submit',e=>{
+  e.preventDefault();
+  const dc=Number($('encounter-location').value),r=encounterCheck(Number($('encounter-mod').value),dc);
+  const location=$('encounter-location').selectedOptions[0].textContent;
+  logRoll('Zone encounter',r.total,`${r.detail} · ${location} · ${r.outcome}`);
+});
 $('clear-rolls').addEventListener('click',()=>{rolls=[];save('stalkerweb.rolls.v1',rolls);renderRolls();toast('Roll log cleared.');});renderRolls();
 const npcText=n=>`${n.name}\nFaction: ${factions[n.faction]||n.faction}\nRank: ${n.rank}\n${n.note}`;
 function renderNPC(){const root=$('npc-card');root.replaceChildren();const n=state.npc;if(!n){root.append(make('div','empty-state','Select a faction and generate a field contact.'));return;}const profile=make('div','npc-profile'),info=make('div');info.append(make('p','eyebrow','FIELD CONTACT / UNVERIFIED'),make('h3','',n.name),make('span','faction-tag',`${factions[n.faction]} · ${n.rank}`),make('p','',n.note));profile.append(make('div','npc-avatar','◈'),info);const actions=make('div','npc-actions'),copyButton=make('button','secondary','Copy Profile ↗'),pin=make('button','secondary',pins.some(p=>p.id===n.id)?'Pinned ✓':'Pin Contact +');copyButton.addEventListener('click',()=>copy(npcText(n)));pin.disabled=pins.some(p=>p.id===n.id);pin.addEventListener('click',()=>{if(pins.length>=50){toast('Scratchpad full. Remove a contact first (50 maximum).');return;}pins.unshift({...n});save('stalkerweb.npcs.v1',pins);renderPins();renderNPC();});actions.append(copyButton,pin);root.append(profile,actions);}

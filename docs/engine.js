@@ -15,6 +15,21 @@ export function penetration(pen, br) {
   const [label, damage] = delta >= 0 ? ['Full penetration',100] : delta >= -15 ? ['Partial penetration / spalling',50] : delta >= -30 ? ['Deflection / blunt trauma',15] : ['No effect / ricochet',0];
   return {delta,label,damage};
 }
+// Explicit field rules for the web utilities; a single sweep gates detection and safe extraction.
+export function artifactHunt(modifier, dc, random = Math.random) {
+  const result = rollDice('d20', modifier, random);
+  const outcome = result.total >= dc + 5 ? 'DETECTED · Safe extraction successful'
+    : result.total >= dc ? 'DETECTED · Extraction unsafe; artifact remains in the anomaly'
+    : 'NO SIGNAL · Nothing detected; no extraction';
+  return {...result, outcome};
+}
+export function encounterCheck(modifier, dc, random = Math.random) {
+  const result = rollDice('d20', modifier, random);
+  const outcome = result.total >= dc + 5 ? 'HOSTILE CONTACT · Immediate threat; prepare for combat'
+    : result.total >= dc ? 'NEARBY CONTACT · Encounter detected; assess before approaching'
+    : 'QUIET PASSAGE · No encounter detected';
+  return {...result, outcome};
+}
 export function validLoot(data) {
   return Array.isArray(data?.items) && Array.isArray(data?.pools) && data.pools.length > 0 && data.pools.every(p =>
     typeof p.id === 'string' && ['container','stalker','mutant'].includes(p.source_type) && typeof p.source_key === 'string' &&

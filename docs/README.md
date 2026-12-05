@@ -53,3 +53,8 @@ Optional `condition` and `notes` strings on drops/items display verbatim; otherw
 Generated drops and unpinned NPCs are temporary. Only the last 100 dice/check entries and up to 50 pinned NPCs are saved in this browser's localStorage, with separate versioned keys. No synchronization or network writes. Storage failures leave the session usable and show a notice. Clear Log deletes only roll history; contacts have individual Remove buttons. Clipboard buttons use the browser clipboard API with a manual fallback.
 
 Dice supports `NdX±M` (1–100 dice, 2–100000 sides, combined modifier ±10000). Skill checks use d20 + modifier ≥ DC. Armor checks reproduce only `combat.py`'s PEN − BR classification: ≥0 full (100%), −1…−15 partial (50%), −16…−30 deflect (15%), below −30 ricochet (0%). These percentages precede any plate effects resolved by the GM.
+
+
+The Dice & Checks System selector swaps one form inside a fixed viewport PDA. All systems share the latest result and the saved roll history; forms, recovery reports, contacts and history scroll inside their panels. On mobile the active system appears above history.
+
+Artifact hunting and randomized encounters use explicit web field rules (shown on each form), not imported bot tables. An artifact sweep rolls d20 + detector modifier: meet the selected tier DC (10/15/20, or custom) to detect; meet DC + 5 for safe extraction. Detection without that margin leaves extraction unsafe. An encounter check rolls d20 + threat modifier against the location DC (sheltered 18, open Zone 14, hostile 10): below DC is quiet, meeting DC finds a nearby contact, DC + 5 brings hostile contact. Positive threat modifiers increase danger; vigilance/concealment bonuses are entered as negative modifiers.

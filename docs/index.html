@@ -27,11 +27,63 @@
         </section>
         <section id="dice" role="tabpanel" aria-labelledby="tab-dice" hidden>
           <div class="page-heading"><div><p class="eyebrow">TACTICAL UTILITIES / PROBABILITY</p><h1>Dice &amp; checks</h1><p>Fortune favors the prepared. Sometimes.</p></div><span class="tag">LOCAL SESSION LOG</span></div>
-          <div class="two-column"><div class="panel"><div class="panel-bar"><h2>Roll history</h2><button class="text-button" id="clear-rolls">Clear Log</button></div><div id="roll-latest" class="latest-roll">AWAITING INPUT</div><div id="roll-log" class="roll-log" role="log" aria-label="Roll history"></div></div><div class="tools"><form class="panel" id="dice-form"><div class="panel-bar"><h2>Dice roller</h2></div><div class="panel-body"><div class="quick-dice"><button type="button" data-dice="d20">d20</button><button type="button" data-dice="2d6">2d6</button><button type="button" data-dice="d100">d100</button></div><label for="dice-expression">DICE EXPRESSION</label><input id="dice-expression" value="d20" placeholder="2d6+3" required maxlength="40"><label for="dice-modifier">ADDITIONAL MODIFIER</label><input type="number" id="dice-modifier" value="0" min="-1000" max="1000" required><button class="primary full">⚄ &nbsp; Roll Dice</button></div></form><form class="panel" id="skill-form"><div class="panel-bar"><h2>Skill check</h2></div><div class="panel-body"><div class="field-row"><div><label for="skill-mod">MODIFIER</label><input id="skill-mod" type="number" value="0" min="-1000" max="1000" required></div><div><label for="skill-dc">TARGET DC</label><input id="skill-dc" type="number" value="15" min="0" max="1000" required></div></div><button class="secondary full">Roll d20 vs. DC</button></div></form><form class="panel" id="armor-form"><div class="panel-bar"><h2>Armor / penetration</h2></div><div class="panel-body"><div class="field-row"><div><label for="armor-pen">EFFECTIVE PEN</label><input id="armor-pen" type="number" value="32" min="0" max="10000" required></div><div><label for="armor-br">EFFECTIVE BR</label><input id="armor-br" type="number" value="40" min="0" max="10000" required></div></div><p class="hint">PEN − BR outcome check. Enter values after hit, range and durability modifiers.</p><button class="secondary full">Resolve Penetration</button></div></form></div></div>
+          <div class="two-column">
+            <div class="panel history-panel">
+              <div class="panel-bar"><h2>Roll history</h2><button class="text-button" id="clear-rolls">Clear Log</button></div>
+              <div id="roll-latest" class="latest-roll" aria-live="polite">AWAITING INPUT</div>
+              <div id="roll-log" class="roll-log" role="log" aria-label="Roll history" tabindex="0"></div>
+            </div>
+            <div class="panel roller-panel">
+              <div class="panel-bar"><h2>Roll system</h2></div>
+              <div class="system-picker">
+                <label for="roll-system">SYSTEM</label>
+                <select id="roll-system" aria-controls="system-standard system-armor system-artifact system-encounter">
+                  <option value="standard">Standard Dice &amp; Skill Check</option>
+                  <option value="armor">Armor &amp; Penetration System</option>
+                  <option value="artifact">Artifact Hunting System</option>
+                  <option value="encounter">Randomized Encounter System</option>
+                </select>
+              </div>
+              <div class="system-forms panel-body">
+                <div id="system-standard">
+                  <form id="dice-form" aria-label="Standard dice">
+                    <div class="quick-dice"><button type="button" data-dice="d20">d20</button><button type="button" data-dice="2d6">2d6</button><button type="button" data-dice="d100">d100</button></div>
+                    <label for="dice-expression">DICE EXPRESSION</label><input id="dice-expression" value="d20" placeholder="2d6+3" required maxlength="40">
+                    <label for="dice-modifier">ADDITIONAL MODIFIER</label><input type="number" id="dice-modifier" value="0" min="-1000" max="1000" required>
+                    <button class="primary full">⚄ &nbsp; Roll Dice</button>
+                  </form>
+                  <form id="skill-form" aria-label="Skill check">
+                    <h3 class="form-heading">Skill check</h3>
+                    <div class="field-row"><div><label for="skill-mod">MODIFIER</label><input id="skill-mod" type="number" value="0" min="-1000" max="1000" required></div><div><label for="skill-dc">TARGET DC</label><input id="skill-dc" type="number" value="15" min="0" max="1000" required></div></div>
+                    <button class="secondary full">Roll d20 vs. DC</button>
+                  </form>
+                </div>
+                <form id="system-armor" aria-label="Armor and penetration" hidden>
+                  <div class="field-row"><div><label for="armor-pen">EFFECTIVE PEN</label><input id="armor-pen" type="number" value="32" min="0" max="10000" required></div><div><label for="armor-br">EFFECTIVE BR</label><input id="armor-br" type="number" value="40" min="0" max="10000" required></div></div>
+                  <p class="hint">PEN − BR outcome check. Enter values after hit, range and durability modifiers. Damage includes the existing spalling classification.</p>
+                  <button class="primary full">Resolve Penetration</button>
+                </form>
+                <form id="system-artifact" aria-label="Artifact hunting" hidden>
+                  <label for="artifact-tier">ANOMALY TIER / TARGET DC</label>
+                  <select id="artifact-tier"><option value="10">Tier 1 / DC 10</option><option value="15" selected>Tier 2 / DC 15</option><option value="20">Tier 3 / DC 20</option><option value="custom">Custom DC</option></select>
+                  <div class="field-row"><div><label for="artifact-mod">DETECTOR MOD.</label><input id="artifact-mod" type="number" value="0" min="-1000" max="1000" required></div><div><label for="artifact-dc">TARGET DC</label><input id="artifact-dc" type="number" value="15" min="0" max="1000" required readonly></div></div>
+                  <p class="hint">Field rule: d20 + modifier. Meet DC to detect an artifact; beat DC by 5 to extract it safely. Otherwise extraction remains unsafe; a failed sweep finds no signal.</p>
+                  <button class="primary full">Sweep for Artifacts</button>
+                </form>
+                <form id="system-encounter" aria-label="Randomized encounter" hidden>
+                  <label for="encounter-location">LOCATION / THREAT DC</label>
+                  <select id="encounter-location"><option value="18">Sheltered route / DC 18</option><option value="14" selected>Open Zone / DC 14</option><option value="10">Hostile territory / DC 10</option></select>
+                  <label for="encounter-mod">THREAT / ALERTNESS MODIFIER</label><input id="encounter-mod" type="number" value="0" min="-1000" max="1000" required>
+                  <p class="hint">Field rule: d20 + threat modifier. Below DC: quiet passage. Meet DC: nearby contact. Beat DC by 5: hostile contact. Positive modifiers increase danger; subtract vigilance or concealment bonuses.</p>
+                  <button class="primary full">Check Zone Encounter</button>
+                </form>
+              </div>
+            </div>
+          </div>
         </section>
         <section id="roster" role="tabpanel" aria-labelledby="tab-roster" hidden>
           <div class="page-heading"><div><p class="eyebrow">STALKER DATABASE / FIELD CONTACTS</p><h1>Stalker roster</h1><p>Every callsign has a story. Most end here.</p></div><span class="tag">LOCAL SCRATCHPAD</span></div>
-          <div class="two-column"><div><div class="panel"><div class="panel-bar"><h2>Contact profile</h2></div><div id="npc-card" class="panel-body"></div></div><div class="panel scratchpad"><div class="panel-bar"><h2>Pinned contacts</h2><span id="pin-count"></span></div><div id="pinned-npcs" class="panel-body"></div></div></div><div class="panel"><div class="panel-bar"><h2>Find a stalker</h2></div><div class="panel-body"><label for="npc-faction">FACTION</label><select id="npc-faction" class="faction-select"></select><button id="generate-npc" class="primary full">+ &nbsp; Generate Stalker</button><p class="hint">Pin useful contacts to this browser’s scratchpad. Generated profiles are fictional session prompts.</p><small id="names-source"></small></div></div></div>
+          <div class="two-column"><div class="roster-stack"><div class="panel"><div class="panel-bar"><h2>Contact profile</h2></div><div id="npc-card" class="panel-body"></div></div><div class="panel scratchpad"><div class="panel-bar"><h2>Pinned contacts</h2><span id="pin-count"></span></div><div id="pinned-npcs" class="panel-body"></div></div></div><div class="panel"><div class="panel-bar"><h2>Find a stalker</h2></div><div class="panel-body"><label for="npc-faction">FACTION</label><select id="npc-faction" class="faction-select"></select><button id="generate-npc" class="primary full">+ &nbsp; Generate Stalker</button><p class="hint">Pin useful contacts to this browser’s scratchpad. Generated profiles are fictional session prompts.</p><small id="names-source"></small></div></div></div>
         </section>
       </div>
       <footer class="statusbar"><span><i></i> PDA LINK ESTABLISHED</span><span id="data-status">INITIALIZING DATA</span><span>PRIVATE PvE NETWORK</span></footer>
