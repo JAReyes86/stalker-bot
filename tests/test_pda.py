@@ -1,5 +1,6 @@
 """PDA styling, clock commands and newsfeed delivery without Discord/network I/O."""
 import asyncio
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -25,6 +26,7 @@ def clock():
     cog.lock = asyncio.Lock()
     cog.dispatch_lock = asyncio.Lock()
     cog.newsfeed = SimpleNamespace(transmission=Mock(return_value=("Strelok", "Stay frosty.")))
+    cog.newsfeed.single = Mock(return_value=Transmission("Strelok", "Stay frosty."))
     cog.newsfeed.dispatch = Mock(return_value=[Transmission("Strelok", "Stay frosty.")])
     cog.webhook = None
     cog.bot = SimpleNamespace(get_channel=Mock(return_value=SimpleNamespace(send=AsyncMock())),
@@ -41,15 +43,19 @@ class PDAEmbedTests(unittest.TestCase):
         self.assertEqual(e.footer.text, "S.T.A.L.K.E.R. network • stay frosty")
         self.assertEqual(pda.value("x`\ny"), "`xˋ y`")
 
-    def test_newsfeed_keeps_zone_time_phase_palette_and_speaker(self):
+    def test_newsfeed_compact_body_author_and_single_footer_line(self):
         cog = clock()
         for header in ("PDA // ZONE DISPATCH", "PDA // TIME CORRECTION"):
             e = cog.build_embed(header)
-            self.assertEqual(e.title, f"📟 {header}")
-            self.assertEqual(e.description, f"**Zone time:** `12:00`\n**Day:** `1`\n\n*{time_phase(12)}*\n> Stay frosty.")
-            self.assertEqual(e.author.name, "Strelok")
+            self.assertIsNone(e.title)
+            self.assertEqual(e.description, "Stay frosty.")
+            self.assertEqual(e.author.name, "[12:00] - Strelok, Loner")
             self.assertEqual(e.colour, pda.COLOUR)
-            self.assertEqual(e.footer.text, pda.FOOTER)
+            prefix = "Time correction · " if "CORRECTION" in header else ""
+            self.assertEqual(e.footer.text, prefix + "Day 1 · 12:00 · Daylight / visibility good")
+            self.assertNotIn("\n", e.footer.text)
+            self.assertEqual(e.fields, [])
+            self.assertFalse(e.thumbnail)
 
     def test_long_escaped_chatter_stays_within_discord_limits(self):
         e = clock().build_embed(transmission=("N" * 301, "*\n" * 1500))
@@ -103,7 +109,7 @@ class PDACommandsTests(unittest.IsolatedAsyncioTestCase):
         cog = clock()
         self.assertTrue(await cog.post_dispatch())
         kw = cog.bot.get_channel.return_value.send.call_args.kwargs
-        self.assertEqual(kw["embed"].author.name, "Strelok")
+        self.assertEqual(kw["embed"].author.name, "[12:00] - Strelok, Loner")
         self.assertEqual(kw["allowed_mentions"].to_dict()["parse"], [])
 
     async def test_webhook_posts_as_speaker_without_channel(self):
@@ -127,19 +133,26 @@ class PDACommandsTests(unittest.IsolatedAsyncioTestCase):
     async def test_chain_delays_and_speakers_use_both_delivery_modes(self):
         for webhook in (False, True):
             cog = clock()
-            cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello"), Transmission("B", "Reply", 5)]
+            cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello", faction="duty"), Transmission("B", "Reply", 5, faction="duty")]
             if webhook:
                 cog.webhook = SimpleNamespace(send=AsyncMock())
-            with patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep:
+            with patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep, \
+                 patch.dict(os.environ, {"PDA_PATCH_BASE_URL": "https://example.test/patches"}):
                 self.assertTrue(await cog.post_dispatch())
                 sleep.assert_awaited_once_with(5)
             sender = cog.webhook.send if webhook else cog.bot.get_channel.return_value.send
-            self.assertEqual([c.kwargs["embed"].author.name for c in sender.call_args_list], ["A", "B"])
+            self.assertEqual([c.kwargs["embed"].author.name for c in sender.call_args_list], ["[12:00] - A, Duty", "[12:00] - B, Duty"])
+            for call in sender.call_args_list:
+                embed = call.kwargs["embed"]
+                self.assertEqual(embed.author.icon_url, "https://example.test/patches/duty.webp")
+                self.assertEqual(embed.colour.value, 0xA63832)
+                self.assertIsNone(embed.title)
+                self.assertEqual(len(embed.description.splitlines()), 1)
 
     async def test_chain_failure_aborts_replies_and_correction_is_single(self):
         cog = clock()
         cog.state["channel_id"] = None
-        cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello"), Transmission("B", "Reply", 5)]
+        cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello", faction="duty"), Transmission("B", "Reply", 5, faction="duty")]
         with patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep:
             self.assertFalse(await cog.post_dispatch("PDA // TIME CORRECTION"))
             sleep.assert_not_awaited()
@@ -150,7 +163,7 @@ class PDACommandsTests(unittest.IsolatedAsyncioTestCase):
         cog.newsfeed.dispatch.return_value = [Transmission("A", "Hello"), Transmission("B", "Reply")]
         cog._post_transmission = AsyncMock(return_value=True)
         await asyncio.gather(cog.post_dispatch(), cog.post_dispatch())
-        self.assertEqual([c.args[1][0] for c in cog._post_transmission.call_args_list], ["A", "B", "A", "B"])
+        self.assertEqual([c.args[1].speaker for c in cog._post_transmission.call_args_list], ["A", "B", "A", "B"])
 
     async def test_missing_channel_reports_failure(self):
         cog = clock()

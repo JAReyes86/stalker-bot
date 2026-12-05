@@ -104,17 +104,22 @@ class Newsfeed:
             return random.choice(pool["monikers"])
         return faction.replace("_", " ").title() + " network"
 
-    def transmission(self) -> tuple[str, str]:
+    def single(self) -> "Transmission":
+        """Retain faction/icon metadata through selection and Discord delivery."""
         if not self.chatter:
-            return "Field network", random.choice(FLAVOR)
+            return Transmission("Field network", random.choice(FLAVOR), faction="other")
         entry = random.choice(self.chatter["entries"])
-        return self.speaker(entry["faction"]), entry["text"]
+        return Transmission(self.speaker(entry["faction"]), entry["text"], faction=entry["faction"],
+                            icon_url=entry.get("icon_url"))
+
+    def transmission(self) -> tuple[str, str]:
+        turn = self.single()
+        return turn.speaker, turn.text
 
     def dispatch(self, *, allow_conversation: bool = True) -> list["Transmission"]:
         conversations = self.chatter.get("conversations", [])
         if not allow_conversation or not conversations or random.random() >= 0.5:
-            speaker, text = self.transmission()
-            return [Transmission(speaker, text)]
+            return [self.single()]
         conversation = random.choice(conversations)
         faction = conversation["faction"]
         speakers, used = {}, set()
@@ -151,3 +156,4 @@ class Transmission:
     delay: float = 0
     faction: str = "loner"
     rank: str = "experienced"
+    icon_url: str | None = None

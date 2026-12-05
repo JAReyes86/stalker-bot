@@ -6,6 +6,8 @@ import logging
 import discord
 from discord import app_commands
 
+from factions import faction_style, patch_url, safe_icon_url
+
 
 COLOUR = discord.Colour.from_rgb(76, 95, 58)
 FOOTER = "S.T.A.L.K.E.R. network • stay frosty"
@@ -31,6 +33,36 @@ def embed(module: str, description: str = "", *, status: str | None = None) -> d
         description += ("\n\n" if description else "") + "\n".join("> " + text(s) for s in status.splitlines())
     result = discord.Embed(title=f"📟 PDA // {module}", description=description or None, colour=COLOUR)
     result.set_footer(text=FOOTER)
+    return result
+
+
+def dispatch_embed(*, speaker: str, message: str, faction: str, day: int, hour: int,
+                   minute: int, icon_url: str | None = None, correction: bool = False) -> discord.Embed:
+    """One small author row, spoken text, and a single line of campaign metadata.
+
+    Use author icons only: thumbnails impose unnecessary height on short replies.
+    Visibility is inferred from campaign hour; no live weather is fabricated.
+    """
+    style = faction_style(faction)
+    timestamp = f"{hour:02d}:{minute:02d}"
+    prefix = f"[{timestamp}] - "
+    suffix = f", {style.label}"
+    if style.emoji:
+        suffix += f" {style.emoji}"
+    name = discord.utils.escape_mentions(" ".join(speaker.split())) or "Field network"
+    # Reserve room for timestamp and faction even for unusually long imported names.
+    name = name[:max(0, 256 - len(prefix) - len(suffix))]
+    body = text(message).strip() or "…"
+    if len(body) > 4096:
+        body = body[:4093].rstrip("\\") + "…"
+    result = discord.Embed(description=body, colour=style.colour)
+    icon = safe_icon_url(icon_url) or patch_url(faction)
+    result.set_author(name=prefix + name + suffix, **({"icon_url": icon} if icon else {}))
+    visibility = ("Dawn / low visibility" if 5 <= hour < 8 else
+                  "Daylight / visibility good" if 8 <= hour < 17 else
+                  "Dusk / fading visibility" if 17 <= hour < 21 else "Night / low visibility")
+    metadata = f"Day {day} · {timestamp} · {visibility}"
+    result.set_footer(text=("Time correction · " if correction else "") + metadata)
     return result
 
 

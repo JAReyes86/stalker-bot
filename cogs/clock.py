@@ -20,7 +20,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 import pda
-from newsfeed import Newsfeed
+from newsfeed import Newsfeed, Transmission
 
 log = logging.getLogger(__name__)
 
@@ -123,21 +123,13 @@ class ClockCog(commands.Cog):
 
     # -- dispatch --------------------------------------------------------
     def build_embed(self, header: str = "PDA // ZONE DISPATCH", *,
-                    transmission: tuple[str, str] | None = None) -> discord.Embed:
-        s = self.state
-        speaker, chatter = transmission or self.newsfeed.transmission()
-        result = pda.embed(
-            header.removeprefix("PDA // "),
-            description=(
-                f"**Zone time:** `{s['hour']:02d}:{s['minute']:02d}`\n"
-                f"**Day:** `{s['day']}`\n\n"
-                f"*{time_phase(s['hour'])}*\n" + "\n".join("> " + pda.text(line) for line in chatter.splitlines())
-            ),
-        )
-
-        result.description = result.description[:4096]
-        result.set_author(name=speaker[:256])
-        return result
+                    transmission: Transmission | tuple[str, str] | None = None) -> discord.Embed:
+        turn = transmission if transmission is not None else self.newsfeed.single()
+        if isinstance(turn, tuple):
+            turn = Transmission(*turn)
+        return pda.dispatch_embed(speaker=turn.speaker, message=turn.text, faction=turn.faction,
+                                  day=self.state['day'], hour=self.state['hour'], minute=self.state['minute'],
+                                  icon_url=turn.icon_url, correction=header == "PDA // TIME CORRECTION")
 
     async def cog_app_command_error(self, interaction, error):
         await pda.command_error(interaction, error)
@@ -149,16 +141,16 @@ class ClockCog(commands.Cog):
             for turn in turns:
                 if turn.delay:
                     await asyncio.sleep(turn.delay)
-                if not await self._post_transmission(header, (turn.speaker, turn.text)):
+                if not await self._post_transmission(header, turn):
                     return False
             return True
 
-    async def _post_transmission(self, header: str, transmission: tuple[str, str]) -> bool:
+    async def _post_transmission(self, header: str, transmission: Transmission) -> bool:
         """Retry the same turn via the bot channel when webhook delivery fails."""
         message = self.build_embed(header, transmission=transmission)
         if self.webhook is not None:
             try:
-                await self.webhook.send(embed=message, username=transmission[0][:80],
+                await self.webhook.send(embed=message, username=transmission.speaker[:80],
                                         allowed_mentions=discord.AllowedMentions.none(), wait=True)
                 return True
             except Exception:

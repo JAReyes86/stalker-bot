@@ -46,6 +46,7 @@ PDA_WEBHOOK_URL=
 | `GUILD_ID` | Yes | Numeric server ID for slash-command registration |
 | `CLOCK_TEST_MINUTES` | No | Omitted/`0`: randomized 2–4 real hours per tick; positive number: test interval in minutes |
 | `PDA_WEBHOOK_URL` | No | Post dispatches through a Discord webhook using generated stalker usernames |
+| `PDA_PATCH_BASE_URL` | No | Public HTTP(S) directory hosting the faction WebP patches; unset omits icons |
 
 Keep the token and webhook URL secret. `STALKERBOT_DB_PATH` is obsolete and ignored. Only `discord.py` and `python-dotenv` are direct runtime dependencies; both remain necessary.
 
@@ -94,6 +95,47 @@ At each dispatch the bot has a 50% chance to select an imported conversation whe
 
 The bot prefers root `data/` pools, falls back to `docs/data/` for older installations, then uses built-in ambient chatter/network names. JSON is validated before use. Both channel and `PDA_WEBHOOK_URL` delivery support chains; a webhook failure retries that same turn through the configured channel. No live Discord messages are sent by the offline tests.
 
+## Compact PDA dispatches and faction patches
+
+Dispatches and every chained reply use the same compact card:
+
+```text
+[08:11] - Georg Pilgrim, Loner       (small author patch icon)
+Copy. Moving out.
+Day 7 · 08:11 · Daylight / visibility good
+```
+
+Spoken text stays in the description; the card has no repeated title, fields or large thumbnail. Day, campaign time and inferred visibility occupy one footer line. Time corrections add a short footer marker. There is no live weather source; visibility follows campaign dawn/day/dusk/night. Faction accent colours apply to both standalone dispatches and chains; faction metadata is retained from the existing JSON pools through both channel and webhook delivery. Private command response formatting stays unchanged.
+
+Set `PDA_PATCH_BASE_URL` in `.env` to the **publicly accessible directory containing the patch files**, then restart the bot:
+
+```dotenv
+# Example shape; replace OWNER, REPO and BRANCH with your actual hosting values.
+PDA_PATCH_BASE_URL=https://raw.githubusercontent.com/OWNER/REPO/BRANCH/assets/patches
+```
+
+A static host can use any equivalent HTTP(S) directory URL. Files must be published at that location; a local path cannot be used by Discord. GitHub Pages publishing only `docs/` does not automatically publish the root `assets/` folder: host/copy the patches into your published site before using its URL. The formatter appends the filename, checks that the local mapped asset exists, and rejects invalid URLs. Unset/invalid base URLs, missing local files, and factions without patches produce text-only author rows. Remote hosting availability is controlled by your host and is not probed by the bot. An optional `icon_url` on a standalone chatter entry takes precedence when it is a valid HTTP(S) URL; otherwise the faction patch is used.
+
+All 11 supplied `.webp` patches were visually inspected. Mapping, labels, accent colours, aliases and an optional future emoji tag slot live in **`factions.py`**, under `FACTION_STYLES`. To swap a patch, change its `patch` filename there and publish the replacement asset. Files are relative to `assets/patches/`:
+
+| Faction | Patch file |
+| --- | --- |
+| Loner / Free Stalker | `loners.webp` |
+| Bandit | `bandits.webp` |
+| Duty | `duty.webp` |
+| Freedom | `freedom.webp` |
+| Military | `military.webp` |
+| Mercenary | `mercenary.webp` |
+| Clear Sky | `clearsky.webp` |
+| Ecologist | `ecologist.webp` |
+| Monolith | `monolith.webp` |
+| Renegade | `renegades.webp` |
+| Sin | `sin.webp` |
+| UNISG | No supplied patch; text-only fallback |
+| Trader / Other / unknown keys | No supplied patch; text-only fallback |
+
+The mapping includes all faction keys currently present in both imported JSON pools. Tests check the complete local WebP inventory, valid paths/headers, aliases, URL fallbacks, faction colours, compact output, Discord length limits and chained delivery.
+
 ## Persistence and layout
 
 The bot creates `data/state.json` on first run with Day 1, 12:00. Each automatic tick advances one in-game hour, then attempts a dispatch. Ticks occur every 2–4 real hours with a new randomized interval each time. Restarts wait for the next interval without immediately advancing time. Pausing suspends automatic progression and chatter. State saves are atomic; missing/corrupt state resets to defaults. Back up this file on your host.
@@ -114,7 +156,7 @@ Old SQLite files are no longer opened or modified. Existing local campaign datab
 ## Verification
 
 ```bash
-python -m compileall -q bot.py cogs pda.py newsfeed.py scripts
+python -m compileall -q bot.py cogs pda.py newsfeed.py factions.py scripts
 python -m unittest discover -s tests -v
 node --test docs/tests/*.test.js
 ```
