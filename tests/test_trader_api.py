@@ -120,6 +120,30 @@ class TraderAPITests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get('/api/traders')
         self.assertEqual(await response.json(), state)
 
+    async def test_barkeep_client_setup_and_add_traders_sequence(self):
+        # Manage Stock sends the complete defaults and current stock maps;
+        # Add Trader sends empty maps under the encyclopedia character ID.
+        defaults = {**DEFAULTS, 'custom_item': 7}
+        requests = [
+            {'traders': {'barkeep': {'defaults': defaults, 'stock': {**DEFAULTS, 'custom_item': 7}}}, 'revision': 0},
+            {'traders': {'character-sidorovich': {'defaults': {}, 'stock': {}}}, 'revision': 1},
+            {'traders': {'character-beard': {'defaults': {}, 'stock': {}}}, 'revision': 2},
+        ]
+        for revision, payload in enumerate(requests, start=1):
+            response = await self.client.post('/api/traders', json=payload, headers={'X-GM-Key': 'secret'})
+            self.assertEqual(response.status, 200, await response.text())
+            self.assertEqual(response.headers['Cache-Control'], 'no-store')
+            state = await response.json()
+            self.assertEqual(state['revision'], revision)
+            self.assertIn('updated_at', state)
+        self.assertEqual(state['traders']['barkeep']['defaults']['custom_item'], 7)
+        self.assertEqual(state['traders']['barkeep']['stock']['custom_item'], 7)
+        for trader_id in ('character-sidorovich', 'character-beard'):
+            self.assertEqual(state['traders'][trader_id], {'defaults': {}, 'stock': {}})
+        self.assertEqual(TraderStore(self.path).state, state)
+        response = await self.client.get('/api/traders')
+        self.assertEqual(await response.json(), state)
+
     async def test_open_writes_when_key_unset(self):
         client = TestClient(TestServer(create_app(self.store)))
         await client.start_server()
