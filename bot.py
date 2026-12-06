@@ -7,6 +7,7 @@ import sys
 from typing import TYPE_CHECKING
 
 import discord
+from aiohttp import web
 from discord.ext import commands
 from dotenv import load_dotenv
 
@@ -28,6 +29,7 @@ class StalkerBot(commands.Bot):
         super().__init__(command_prefix=commands.when_mentioned, intents=discord.Intents.default())
         self.guild_id = guild_id
         self.newsfeed: Newsfeed = Newsfeed()
+        self.trader_runner: web.AppRunner | None = None
 
     async def setup_hook(self) -> None:
         for ext in EXTENSIONS:
@@ -37,6 +39,27 @@ class StalkerBot(commands.Bot):
         self.tree.copy_global_to(guild=guild)
         synced = await self.tree.sync(guild=guild)
         log.info("Synced %d slash commands to guild %s", len(synced), self.guild_id)
+        await self.start_trader_api()
+
+    async def start_trader_api(self) -> None:
+        from stalker_bot.trader_api import TraderStore, create_app
+
+        port = int(os.getenv("TRADER_API_PORT") or os.getenv("PORT") or "8080")
+        runner = web.AppRunner(create_app(TraderStore(), os.getenv("TRADER_GM_KEY")))
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, "0.0.0.0", port).start()
+        except BaseException:
+            await runner.cleanup()
+            raise
+        self.trader_runner = runner
+        log.info("Trader API listening on port %s", port)
+
+    async def close(self) -> None:
+        if self.trader_runner is not None:
+            await self.trader_runner.cleanup()
+            self.trader_runner = None
+        await super().close()
 
     async def on_ready(self) -> None:
         log.info("Logged in as %s (%s)", self.user, self.user.id if self.user else "?")

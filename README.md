@@ -37,9 +37,17 @@ PDA_WEBHOOK_URL=
 | `PDA_REPLY_MAX_SECONDS` | No | Maximum chained reply delay; default 4 seconds |
 | `PDA_WEBHOOK_URL` | No | Post dispatches through a Discord webhook using generated stalker usernames |
 | `PDA_IDLE_MINUTES` | No | Minimum real minutes without successful NPC chatter before a scheduled +1 hour bump; default 10 |
+| `TRADER_API_PORT` | No | HTTP API port; falls back to `PORT`, then 8080 |
+| `TRADER_GM_KEY` | No | Shared key required in `X-GM-Key` for trader writes; unset permits public writes |
 | `PDA_PATCH_BASE_URL` | No | Public HTTP(S) directory hosting the faction WebP patches; unset omits icons |
 
-Keep the token and webhook URL secret. `STALKERBOT_DB_PATH` is obsolete and ignored. Only `discord.py` and `python-dotenv` are direct runtime dependencies; both remain necessary.
+Keep the token and webhook URL secret. `STALKERBOT_DB_PATH` is obsolete and ignored. `discord.py`, `aiohttp`, and `python-dotenv` are runtime dependencies.
+
+### Trader API
+
+The bot also listens on `0.0.0.0` for `GET /api/traders` and `POST /api/traders`. The store is created at `data/trader_stocks.json`; persist this directory on the host. GET is public and CORS permits browser access. Set `TRADER_GM_KEY` to require the `X-GM-Key` header on POST; use HTTPS when exposing the API so the key is protected in transit.
+
+The response has `traders`, `revision`, and UTC `updated_at`. Trader keys are Encyclopedia character IDs, with `defaults` and `stock` maps keyed by item ID. POST accepts `{"traders":{"barkeep":{"stock":{"beans":3}}},"revision":0}`. It updates only the supplied traders and fields: `stock` merges quantities, while `defaults` replaces the item list and preserves existing quantities for retained items. A new trader requires `defaults`. Counts are integers from 0 to 999999. Send the last observed revision to detect stale writes (409); omit it for unconditional writes. The existing StalkerWeb frontend currently uses browser storage and needs a separate integration to call this API.
 
 Start the daemon from the repository root:
 

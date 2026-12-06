@@ -17,6 +17,8 @@ env/
 
 # Runtime campaign state and database files
 /data/state.json
+/data/trader_stocks.json
+/data/.trader-*.tmp
 /data/.state-*.tmp
 *.sqlite3
 *.sqlite3-*

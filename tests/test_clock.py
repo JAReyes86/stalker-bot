@@ -195,7 +195,7 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
                     expected = {"setchannel", "settime", "advancetime", "pausetime", "zonetime"}
                     assert {c.name for c in bot.tree.get_commands()} == expected
                     bot.tree.sync = AsyncMock(return_value=[])
-                    with patch.object(bot, "load_extension", new=AsyncMock()):
+                    with patch.object(bot, "load_extension", new=AsyncMock()), patch.object(bot, "start_trader_api", new=AsyncMock()):
                         await bot.setup_hook()
                     assert {c.name for c in bot.tree.get_commands(guild=discord.Object(id=123))} == expected
                 finally:
