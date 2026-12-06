@@ -47,7 +47,9 @@ Keep the token and webhook URL secret. `STALKERBOT_DB_PATH` is obsolete and igno
 
 The bot also listens on `0.0.0.0` for `GET /api/traders` and `POST /api/traders`. The store is created at `data/trader_stocks.json`; persist this directory on the host. GET is public and CORS permits browser access. Set `TRADER_GM_KEY` to require the `X-GM-Key` header on POST; use HTTPS when exposing the API so the key is protected in transit.
 
-The response has `traders`, `revision`, and UTC `updated_at`. Trader keys are Encyclopedia character IDs, with `defaults` and `stock` maps keyed by item ID. POST accepts `{"traders":{"barkeep":{"stock":{"beans":3}}},"revision":0}` or a complete GET response; the server generates a fresh `updated_at`. It updates only the supplied traders and fields: `stock` merges quantities, while `defaults` replaces the item list and preserves existing quantities for retained items. A new trader requires `defaults`. Counts are integers from 0 to 999999. Send the last observed revision to detect stale writes (409); omit it for unconditional writes. The existing StalkerWeb frontend currently uses browser storage and needs a separate integration to call this API.
+GET returns the last saved snapshot with `traders`, `revision`, and UTC `updated_at`. Save that response as JSON to open it in StalkerWeb's Trader Stock Tracker.
+
+POST accepts `{"traders":{"barkeep":{"stock":{"beans":3}}},"revision":0}`, a complete GET response, or a StalkerWeb export. It changes only supplied traders. `stock` merges quantities by item ID, and `defaults` replaces the setup and seeds stock for items that lack a current quantity. Existing stock and metadata survive unless the request changes them. Counts are non-negative integers. The server assigns the next revision and UTC timestamp after a successful save. Include the last observed revision to detect stale writes (409). Omit it for an unconditional update.
 
 Start the daemon from the repository root:
 
