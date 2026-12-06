@@ -23,6 +23,7 @@ def interaction():
 
 def clock():
     cog = ClockCog.__new__(ClockCog)
+    cog._pending_rollovers = []
     cog.state = {**DEFAULT_STATE, "channel_id": 900}
     cog.lock = asyncio.Lock()
     cog.dispatch_lock = asyncio.Lock()
@@ -100,7 +101,8 @@ class PDACommandsTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(kw["ephemeral"])
                 self.assertEqual(kw["embed"].footer.text, pda.FOOTER)
             self.assertEqual(save.call_count, 4)
-        self.assertEqual(cog.state, dict(day=3, hour=1, minute=0, paused=True, channel_id=901, last_activity_at=None))
+        self.assertEqual({k: v for k, v in cog.state.items() if k != "last_rollover_quote"},
+                         dict(day=3, hour=1, minute=0, paused=True, channel_id=901, last_activity_at=None))
         cog.post_dispatch.assert_awaited_once_with()
 
     async def test_status_command_does_not_mutate_clock(self):

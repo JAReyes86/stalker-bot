@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from bot import StalkerBot
-from cogs.clock import ClockCog, DEFAULT_STATE, advance, load_state, save_state, time_phase, idle_window_seconds
+from cogs.clock import ClockCog, DEFAULT_STATE, ROLLOVER_QUOTES, advance, load_state, save_state, time_phase, idle_window_seconds
 
 
 class StateTests(unittest.TestCase):
@@ -88,6 +88,48 @@ class StateTests(unittest.TestCase):
 
 
 class DaemonTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rollover_delivery_and_quote_rotation(self):
+        channel = Mock()
+        channel.send = AsyncMock()
+        bot = Mock()
+        bot.get_channel.return_value = channel
+        state = {**DEFAULT_STATE, "hour": 23, "minute": 55, "channel_id": 42}
+        with patch("cogs.clock.load_state", return_value=state), patch.dict("os.environ", {"PDA_WEBHOOK_URL": ""}):
+            cog = ClockCog(bot)
+        self.assertEqual(cog._pending_rollovers, [])
+        cog._advance_clock(minutes=5)
+        self.assertEqual((state["day"], state["hour"], state["minute"]), (2, 0, 0))
+        self.assertTrue(await cog._flush_rollovers())
+        embed = channel.send.await_args.kwargs["embed"]
+        quote, day = embed.description.split("\n\n")
+        self.assertIn(quote, ROLLOVER_QUOTES)
+        self.assertEqual(day, "Day 2.")
+        self.assertTrue(await cog._flush_rollovers())
+        self.assertEqual(channel.send.await_count, 1)
+        self.assertEqual(len(set(ROLLOVER_QUOTES)), 7)
+        previous = quote
+        for _ in range(100):
+            cog._advance_clock(hours=24)
+            current = cog._pending_rollovers[-1][1]
+            self.assertNotEqual(current, previous)
+            self.assertIn(current, ROLLOVER_QUOTES)
+            previous = current
+
+    async def test_idle_rollover_posts_before_chatter(self):
+        channel = Mock()
+        channel.send = AsyncMock()
+        bot = Mock()
+        bot.get_channel.return_value = channel
+        state = {**DEFAULT_STATE, "hour": 23, "minute": 55, "channel_id": 42}
+        with patch("cogs.clock.load_state", return_value=state), patch.dict("os.environ", {"PDA_WEBHOOK_URL": ""}), patch("cogs.clock.save_state"):
+            cog = ClockCog(bot)
+            cog._last_activity_mono -= 10000
+            cog.newsfeed.dispatch = Mock(return_value=[__import__("newsfeed").Transmission("Stalker", "Hello")])
+            self.assertTrue(await cog.post_dispatch(idle_bump=True))
+        self.assertEqual((state["day"], state["hour"], state["minute"]), (2, 0, 55))
+        self.assertTrue(channel.send.await_args_list[0].kwargs["embed"].description.endswith("\n\nDay 2."))
+        self.assertEqual(channel.send.await_count, 2)
+
     async def test_only_clock_commands_load_without_removed_modules(self):
         # Extension unloading removes its module from sys.modules. Keep that
         # lifecycle in a child process so other tests retain patchable globals.

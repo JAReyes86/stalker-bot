@@ -36,6 +36,16 @@ def idle_window_seconds(value: str) -> float:
     return 600
 
 
+ROLLOVER_QUOTES = (
+    "The Zone wakes beneath a veil of mist, hiding the anomalies until the light finds them.",
+    "The Zone grows quiet as distant howling fades into the morning wind.",
+    "The Zone stirs, and the Geiger clicks settle into a slow, uneven rhythm.",
+    "The Zone wears a pale new sky, its clouds twisting above the abandoned fields.",
+    "The Zone watches as stalkers break camp and scatter along the wet tracks.",
+    "The Zone breathes cold air through the ruins while embers die in the ash.",
+    "The Zone lets the first light touch the rusted fences and empty roads.",
+)
+
 IDLE_SECONDS = idle_window_seconds(os.getenv("PDA_IDLE_MINUTES", "10"))
 
 # ---------------------------------------------------------------------------
@@ -125,6 +135,7 @@ class ClockCog(commands.Cog):
         self.state = load_state()
         self.lock = asyncio.Lock()
         self.dispatch_lock = asyncio.Lock()
+        self._pending_rollovers: list[tuple[int, str]] = []
         self._clock_anchor = monotonic()
         last_activity = self.state["last_activity_at"]
         age = max(0, wall_time() - last_activity) if last_activity is not None else 0
@@ -158,7 +169,7 @@ class ClockCog(commands.Cog):
                     if self.state["paused"]:
                         return False
                     if monotonic() - self._last_activity_mono >= load_config(idle_minutes=IDLE_SECONDS / 60)["idle_minutes"] * 60:
-                        advance(self.state, 1)
+                        self._advance_clock(hours=1)
                         self._clock_anchor = monotonic()
                         save_state(self.state)
             turns = self.newsfeed.dispatch(allow_conversation=header == "PDA // ZONE DISPATCH")
@@ -169,6 +180,16 @@ class ClockCog(commands.Cog):
                     return False
             return True
 
+    def _advance_clock(self, hours: int = 0, *, minutes: int = 0) -> None:
+        """Record each crossed day while the caller holds the state lock."""
+        previous_day = self.state["day"]
+        advance(self.state, hours, minutes=minutes)
+        for day in range(previous_day + 1, self.state["day"] + 1):
+            choices = [quote for quote in ROLLOVER_QUOTES if quote != self.state.get("last_rollover_quote")]
+            quote = random.choice(choices)
+            self.state["last_rollover_quote"] = quote
+            self._pending_rollovers.append((day, quote))
+
     def _sync_minutes(self) -> None:
         """Called under state lock. Retain sub-minute remainder across quick replies."""
         now = monotonic()
@@ -177,7 +198,7 @@ class ClockCog(commands.Cog):
             return
         minutes = int(max(0, now - self._clock_anchor) // 60)
         if minutes:
-            advance(self.state, minutes=minutes)
+            self._advance_clock(minutes=minutes)
             self._clock_anchor += minutes * 60
             save_state(self.state)
 
@@ -192,10 +213,10 @@ class ClockCog(commands.Cog):
             self.state["last_activity_at"] = wall_time()
             save_state(self.state)
 
-    async def _send_with_retry(self, send, header: str, transmission: Transmission, **kwargs) -> None:
+    async def _send_with_retry(self, send, header: str, transmission: Transmission | None, *, embed: discord.Embed | None = None, **kwargs) -> None:
         """discord.py handles normal 429s; bound retries for surfaced rate limits."""
         for attempt in range(3):
-            message = await self._prepare_transmission(header, transmission)
+            message = embed if embed is not None else await self._prepare_transmission(header, transmission)
             try:
                 await send(embed=message, allowed_mentions=discord.AllowedMentions.none(), **kwargs)
                 return
@@ -216,8 +237,42 @@ class ClockCog(commands.Cog):
                 if attempt == 2:
                     raise
 
+    async def _flush_rollovers(self) -> bool:
+        """Send queued transitions serially through the normal retry path."""
+        while self._pending_rollovers:
+            day, quote = self._pending_rollovers[0]
+            embed = discord.Embed(description=f"{quote}\n\nDay {day}.", colour=0xB59A55)
+            if self.webhook is not None:
+                try:
+                    await self._send_with_retry(self.webhook.send, "", None, embed=embed, wait=True)
+                except (discord.HTTPException, discord.RateLimited) as exc:
+                    if isinstance(exc, discord.RateLimited) or exc.status == 429:
+                        return False
+                    log.warning("PDA webhook delivery failed; trying the configured bot channel.")
+                except Exception:
+                    log.warning("PDA webhook delivery failed; trying the configured bot channel.")
+                else:
+                    self._pending_rollovers.pop(0)
+                    continue
+            channel_id = self.state.get("channel_id")
+            if not channel_id:
+                log.warning("No newsfeed channel set; use /setchannel.")
+                return False
+            try:
+                channel = self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
+                await self._send_with_retry(channel.send, "", None, embed=embed)
+            except (discord.HTTPException, discord.RateLimited, AttributeError, OSError) as exc:
+                log.error("Could not post rollover to channel %s: %s", channel_id, exc)
+                return False
+            self._pending_rollovers.pop(0)
+        return True
+
     async def _post_transmission(self, header: str, transmission: Transmission) -> bool:
         """Retry the same turn via the bot channel when webhook delivery fails."""
+        async with self.lock:
+            self._sync_minutes()
+        if not await self._flush_rollovers():
+            return False
         if self.webhook is not None:
             try:
                 await self._send_with_retry(self.webhook.send, header, transmission,
@@ -313,7 +368,7 @@ class ClockCog(commands.Cog):
                           hours: app_commands.Range[int, 1, 720], post: bool = True) -> None:
         async with self.lock:
             self._sync_minutes()
-            advance(self.state, hours)
+            self._advance_clock(hours=hours)
             save_state(self.state)
         s = self.state
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Zone time", f"{s['hour']:02d}:{s['minute']:02d}") +
@@ -321,6 +376,9 @@ class ClockCog(commands.Cog):
                        status="Zone clock advanced."))
         if post:
             await self.post_dispatch()
+        else:
+            async with self.dispatch_lock:
+                await self._flush_rollovers()
 
     @app_commands.command(name="pausetime", description="GM: pause or resume the automatic Zone clock.")
     @app_commands.default_permissions(manage_guild=True)
@@ -331,6 +389,8 @@ class ClockCog(commands.Cog):
             self.state["paused"] = not self.state["paused"]
             self._clock_anchor = monotonic()
             save_state(self.state)
+        async with self.dispatch_lock:
+            await self._flush_rollovers()
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Clock", "PAUSED" if self.state["paused"] else "RUNNING"),
                                             status="Automatic clock status updated."))
 
