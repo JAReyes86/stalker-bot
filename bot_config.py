@@ -12,7 +12,8 @@ NEWSFEED_WEIGHTS = {"chatter": 74, "fights": 12, "death_reports": 3, "obituaries
 def load_config(path=CONFIG_PATH, *, dispatch=(10.0, 300.0), reply=(2.0, 4.0), idle_minutes=10.0):
     defaults = {"dispatch_min_seconds": dispatch[0], "dispatch_max_seconds": dispatch[1],
                 "reply_min_seconds": reply[0], "reply_max_seconds": reply[1],
-                "idle_minutes": idle_minutes, "newsfeed_weights": NEWSFEED_WEIGHTS.copy()}
+                "idle_minutes": idle_minutes, "newsfeed_weights": NEWSFEED_WEIGHTS.copy(),
+                "semetsky_chance": 0.05}
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
@@ -40,6 +41,12 @@ def load_config(path=CONFIG_PATH, *, dispatch=(10.0, 300.0), reply=(2.0, 4.0), i
             result[low], result[high] = defaults[low], defaults[high]
     if "newsfeed_weights" in raw:
         result["newsfeed_weights"] = _load_newsfeed_weights(raw["newsfeed_weights"])
+    if "semetsky_chance" in raw:
+        value = raw["semetsky_chance"]
+        if type(value) in (int, float) and 0 <= value <= 1:
+            result["semetsky_chance"] = value
+        else:
+            log.warning("Invalid semetsky_chance; using default.")
     return result
 
 

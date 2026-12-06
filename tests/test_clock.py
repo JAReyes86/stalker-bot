@@ -112,7 +112,7 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
                                            ("obituaries", "We were drinking"), ("loot_found", "off a body")):
                     with self.subTest(category=category):
                         weights = {key: key == category for key in NEWSFEED_WEIGHTS}
-                        feed.config_path.write_text(json.dumps({"newsfeed_weights": weights}), encoding="utf-8")
+                        feed.config_path.write_text(json.dumps({"newsfeed_weights": weights, "semetsky_chance": 0}), encoding="utf-8")
                         channel.send.reset_mock()
                         if category == "fights":
                             response = Mock(status=429, reason="Too Many Requests", headers={"Retry-After": "7"})

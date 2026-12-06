@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cogs.clock import ROLLOVER_QUOTES
 from newsfeed import FLAVOR, Newsfeed, clean_message
-from newsfeed_events import EVENT_TEMPLATES, LOOT_TEMPLATES
+from newsfeed_events import EVENT_TEMPLATES, LOOT_TEMPLATES, SEMETSKY_TEMPLATES
 
 
 def main():
@@ -26,7 +26,7 @@ def main():
             count += 1
     fields = dict(sector='Cordon', speaker='Rook', fallen='Moth', faction='Duty',
                   rival='Freedom', mutants='boars', anomaly='a Vortex', item='a rifle')
-    for templates in (*EVENT_TEMPLATES.values(), *LOOT_TEMPLATES.values(), FLAVOR, ROLLOVER_QUOTES):
+    for templates in (*EVENT_TEMPLATES.values(), *LOOT_TEMPLATES.values(), *SEMETSKY_TEMPLATES.values(), FLAVOR, ROLLOVER_QUOTES):
         for template in templates:
             clean_message(template.format(**fields))
             count += 1
@@ -43,6 +43,11 @@ def main():
                 clean_message(message)
         print(f'{category}: 300 dispatches passed')
     print('Zero unresolved placeholders in audited strings and simulated dispatches.')
+    for category in SEMETSKY_TEMPLATES:
+        for _ in range(100):
+            message = feed._event(category, semetsky_chance=1).text
+            assert 'Yury Semetsky' in clean_message(message)
+        print(f'{category}: 100 Semetsky dispatches passed')
 
 
 if __name__ == '__main__':

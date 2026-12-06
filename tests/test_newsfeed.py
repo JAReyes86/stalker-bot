@@ -99,7 +99,7 @@ class PoolTests(unittest.TestCase):
         previous_speaker = None
         for category in ("fights", "death_reports", "obituaries", "loot_found"):
             with self.subTest(category=category):
-                self.write("", "bot_config.json", {"newsfeed_weights": {**disabled, category: 1e308}})
+                self.write("", "bot_config.json", {"newsfeed_weights": {**disabled, category: 1e308}, "semetsky_chance": 0})
                 with patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
                     first, = feed.dispatch()
                     first_template = feed._last_event_templates[category]
@@ -118,7 +118,7 @@ class PoolTests(unittest.TestCase):
         items = {kind: [f"some test {kind}"] for kind in LOOT_TEMPLATES}
         self.write("data", "pda_event_pools.json", {**items, "callsigns": ["Test Witness"], "sectors": ["Test Siding"]})
         weights = {key: key == "loot_found" for key in NEWSFEED_WEIGHTS}
-        self.write("", "bot_config.json", {"newsfeed_weights": weights})
+        self.write("", "bot_config.json", {"newsfeed_weights": weights, "semetsky_chance": 0})
         feed = Newsfeed(self.root)
         for kind, (item,) in items.items():
             with self.subTest(kind=kind):
@@ -139,7 +139,7 @@ class PoolTests(unittest.TestCase):
         callsigns = ["Sender", "Casualty", "Other Sender", "Other Casualty"]
         self.write("data", "pda_event_pools.json", {"callsigns": callsigns})
         weights = {key: key == "death_reports" for key in NEWSFEED_WEIGHTS}
-        self.write("", "bot_config.json", {"newsfeed_weights": weights})
+        self.write("", "bot_config.json", {"newsfeed_weights": weights, "semetsky_chance": 0})
         feed = Newsfeed(self.root)
         with patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
             first, = feed.dispatch()
@@ -148,6 +148,19 @@ class PoolTests(unittest.TestCase):
         self.assertIn("Confirmed dead: Casualty.", first.text)
         self.assertEqual(second.speaker, "Other Sender")
         self.assertIn("Other Casualty is down", second.text)
+
+    def test_semetsky_frequency_and_regions_in_both_categories(self):
+        self.write("data", "pda_event_pools.json", {"sectors": ["Radar"]})
+        feed = Newsfeed(self.root)
+        for category in ("death_reports", "obituaries"):
+            weights = {key: key == category for key in NEWSFEED_WEIGHTS}
+            for chance in (0, 1):
+                self.write("", "bot_config.json", {"newsfeed_weights": weights, "semetsky_chance": chance})
+                for _ in range(20):
+                    turn, = feed.dispatch()
+                    self.assertEqual("Yury Semetsky" in turn.text, bool(chance))
+                    self.assertIn("Radar", turn.text)
+                    self.assertEqual(clean_message(turn.text), turn.text)
 
 
 class PacingTests(unittest.TestCase):

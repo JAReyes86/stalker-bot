@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 from pacing import REPLY_DELAY_RANGE
 from bot_config import load_config
-from newsfeed_events import ANOMALIES, EVENT_POOLS, EVENT_TEMPLATES, LOOT_TEMPLATES, MUTANTS, RIVALS
+from newsfeed_events import ANOMALIES, EVENT_POOLS, EVENT_TEMPLATES, LOOT_TEMPLATES, MUTANTS, RIVALS, SEMETSKY_TEMPLATES
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent
@@ -156,8 +156,10 @@ class Newsfeed:
             choices = [name for name in EVENT_POOLS["callsigns"] if name.casefold() not in excluded]
         return random.choice(choices)
 
-    def _event(self, category: str) -> "Transmission":
-        speaker = self._event_callsign(self._last_event_names)
+    def _event(self, category: str, *, semetsky_chance: float = 0.05) -> "Transmission":
+        semetsky = category in SEMETSKY_TEMPLATES and random.random() < semetsky_chance
+        excluded = self._last_event_names | ({"yury semetsky"} if semetsky else set())
+        speaker = self._event_callsign(excluded)
         names = {speaker.casefold()}
         fields = {"speaker": speaker, "sector": random.choice(self._event_pool("sectors"))}
         if category == "loot_found":
@@ -165,11 +167,11 @@ class Newsfeed:
             templates = LOOT_TEMPLATES[item_type]
             fields["item"] = random.choice(self._event_pool(item_type))
         else:
-            templates = EVENT_TEMPLATES[category]
+            templates = SEMETSKY_TEMPLATES[category] if semetsky else EVENT_TEMPLATES[category]
             faction, rival = random.choice(RIVALS)
             fields.update(faction=faction, rival=rival, mutants=random.choice(MUTANTS), anomaly=random.choice(ANOMALIES))
             if category in ("death_reports", "obituaries"):
-                fallen = self._event_callsign(self._last_event_names | names)
+                fallen = "Yury Semetsky" if semetsky else self._event_callsign(self._last_event_names | names)
                 fields["fallen"] = fallen
                 names.add(fallen.casefold())
         template = random.choice([line for line in templates if line != self._last_event_templates.get(category)])
@@ -219,7 +221,7 @@ class Newsfeed:
             if largest:
                 category = random.choices(tuple(weights), weights=[value / largest for value in weights.values()])[0]
                 if category != "chatter":
-                    return [self._event(category)]
+                    return [self._event(category, semetsky_chance=config["semetsky_chance"])]
 
         conversations = self.chatter.get("conversations", [])
         if not allow_conversation or not conversations or random.random() >= 0.5:

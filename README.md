@@ -179,6 +179,8 @@ Add `newsfeed_weights` to `bot_config.json` to tune the mix. These are the defau
 
 Weights are relative and apply once per standard Zone dispatch. `chatter` covers existing single posts and conversations. Set an entry to `0` or `false` to disable it, or use `true` for its default weight. Omitted or invalid entries use their defaults. If all entries are disabled, the feed uses existing chatter. Weight changes take effect on the next dispatch.
 
+Set the top-level `"semetsky_chance"` in `bot_config.json` to a number from `0` to `1` to control Yury Semetsky's chance within each death report or obituary. The default is `0.05` (5%). Set it to `0` to disable his special reports. Changes take effect on the next dispatch.
+
 The event sectors load from the South Zone and North Zone sections of `Stalker RP Regions.md`. Edit that file and restart the bot to update the region list. A missing or invalid file uses the built-in list. An optional `data/pda_event_pools.json` can override `sectors`, `callsigns`, `weapons`, `gear`, `medical`, `artifacts` and `parts` with arrays of strings. Include articles or quantities in item names, such as `"a clean AK-74"`. Missing, empty or invalid arrays use the defaults.
 
 Run `python scripts/validate_newsfeed.py` before pushing to audit active imported strings and event templates and simulate dispatches.

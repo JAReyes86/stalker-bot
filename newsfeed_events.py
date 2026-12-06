@@ -74,3 +74,19 @@ LOOT_TEMPLATES = {
         "The body in {sector} had {item} tucked away. Fine by me. My kit's held together with wire as it is.",
     ),
 }
+
+# The source expansion includes Father Peter's prayer for Yuri Semetsky.
+SEMETSKY_TEMPLATES = {
+    "death_reports": (
+        "PDA alert from {sector}: Yury Semetsky is dead. Again. Stay clear of {anomaly}.",
+        "Field report, {sector}: {mutants} got Yury Semetsky. Yes, that Semetsky. Confirmed dead.",
+        "Yury Semetsky caught a bullet in {sector}. No pulse. Somebody tell the bar.",
+        "Found Yury Semetsky in {sector}. He's dead. I checked twice before sending this.",
+    ),
+    "obituaries": (
+        "Yury Semetsky died in {sector}. Again. Say what you like about the stories, a stalker still deserves a prayer. Rest easy, Yury.",
+        "Another farewell for Yury Semetsky, lost in {sector}. I've heard his name at more campfires than I can count. Raise a cup for him tonight.",
+        "They say Yury Semetsky met his end in {sector}. The Zone has buried him before, if you believe the tales. Peace to his soul, all the same.",
+        "Word from {sector} is that Yury Semetsky is gone. Nobody tells his story quite the same way, but every version ends around a fire. Safe roads, stalker.",
+    ),
+}

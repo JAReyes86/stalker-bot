@@ -5,6 +5,15 @@ from pathlib import Path
 from bot_config import NEWSFEED_WEIGHTS, load_config
 
 class ConfigTests(unittest.TestCase):
+    def test_semetsky_chance_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bot_config.json"
+            self.assertEqual(load_config(path)["semetsky_chance"], 0.05)
+            for value in (0, 0.3, 1, -1, 2, True, "0.5", float("nan")):
+                path.write_text(json.dumps({"semetsky_chance": value}), encoding="utf-8")
+                expected = value if type(value) in (int, float) and 0 <= value <= 1 else 0.05
+                self.assertEqual(load_config(path)["semetsky_chance"], expected)
+
     def test_missing_partial_invalid_and_reload(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bot_config.json"
