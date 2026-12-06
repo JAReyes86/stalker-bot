@@ -1,0 +1,10 @@
+# Normalize text files to LF in the repository.
+* text=auto eol=lf
+
+# Large imported game data and its generated import report.
+/data/npc_names.json linguist-vendored
+/data/pda_chatter.json linguist-vendored
+/data/pda_import_report.json linguist-vendored
+
+# Project notes and reference material are documentation.
+/docs/** linguist-documentation
