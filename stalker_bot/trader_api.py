@@ -68,29 +68,34 @@ class TraderStore:
         if revision is not None and (type(revision) is not int or revision < 0):
             raise ValueError('revision must be a non-negative integer')
         for trader_id, record in traders.items():
-            if not isinstance(trader_id, str) or not trader_id or not isinstance(record, dict) or not record or set(record) - {'defaults', 'stock'}:
-                raise ValueError('Each trader must contain defaults and/or stock')
-            for counts in record.values():
-                if not isinstance(counts, dict) or any(not isinstance(k, str) or not k or type(v) is not int or not 0 <= v <= 999999 for k, v in counts.items()):
-                    raise ValueError('Stock counts must be integers from 0 to 999999')
+            if not isinstance(trader_id, str) or not trader_id or not isinstance(record, dict) or not record:
+                raise ValueError('Each trader must be a non-empty object')
+            for field in ('defaults', 'stock'):
+                if field not in record:
+                    continue
+                counts = record[field]
+                if not isinstance(counts, dict) or any(not isinstance(k, str) or not k or type(v) is not int or v < 0 for k, v in counts.items()):
+                    raise ValueError('Stock counts must be non-negative integers')
+            # Reject non-JSON metadata before touching the persisted state.
+            json.dumps(record, allow_nan=False)
         async with self.lock:
             if revision is not None and revision != self.state['revision']:
                 raise web.HTTPConflict(text='Revision conflict; reload and retry')
             state = copy.deepcopy(self.state)
             for trader_id, record in traders.items():
                 if trader_id not in state['traders']:
-                    if 'defaults' not in record:
-                        raise ValueError('A new trader requires defaults')
                     state['traders'][trader_id] = {'defaults': {}, 'stock': {}}
                 current = state['traders'][trader_id]
-                # Supplied maps replace their counterparts, allowing items to be removed.
+                # Defaults are a complete setup; stock is a partial update.
                 if 'defaults' in record:
-                    current['defaults'] = record['defaults']
-                    current['stock'] = {k: current['stock'].get(k, v) for k, v in record['defaults'].items()}
+                    current['defaults'] = copy.deepcopy(record['defaults'])
+                    for item_id, count in record['defaults'].items():
+                        current['stock'].setdefault(item_id, count)
                 if 'stock' in record:
-                    if set(record['stock']) - set(current['defaults']):
-                        raise ValueError('Stock items must exist in defaults')
                     current['stock'].update(record['stock'])
+                for field, value in record.items():
+                    if field not in ('defaults', 'stock'):
+                        current[field] = copy.deepcopy(value)
             state['revision'] += 1
             state['updated_at'] = timestamp()
             self._save(state)
