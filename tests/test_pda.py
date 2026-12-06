@@ -164,7 +164,7 @@ class PDACommandsTests(unittest.IsolatedAsyncioTestCase):
         with patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep:
             self.assertFalse(await cog.post_dispatch("PDA // TIME CORRECTION"))
             sleep.assert_not_awaited()
-        cog.newsfeed.dispatch.assert_called_once_with(allow_conversation=False)
+        cog.newsfeed.dispatch.assert_called_once_with(allow_conversation=False, allow_events=False)
 
     async def test_concurrent_dispatches_do_not_interleave(self):
         cog = clock()

@@ -1,4 +1,4 @@
-"""Read optional, validated pacing settings without interrupting the bot."""
+"""Read optional pacing and newsfeed settings without interrupting the bot."""
 import json
 import logging
 import math
@@ -6,12 +6,13 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 CONFIG_PATH = Path(__file__).resolve().parent / "bot_config.json"
+NEWSFEED_WEIGHTS = {"chatter": 74, "fights": 12, "death_reports": 3, "obituaries": 1, "loot_found": 10}
 
 
 def load_config(path=CONFIG_PATH, *, dispatch=(10.0, 300.0), reply=(2.0, 4.0), idle_minutes=10.0):
     defaults = {"dispatch_min_seconds": dispatch[0], "dispatch_max_seconds": dispatch[1],
                 "reply_min_seconds": reply[0], "reply_max_seconds": reply[1],
-                "idle_minutes": idle_minutes}
+                "idle_minutes": idle_minutes, "newsfeed_weights": NEWSFEED_WEIGHTS.copy()}
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
@@ -37,5 +38,27 @@ def load_config(path=CONFIG_PATH, *, dispatch=(10.0, 300.0), reply=(2.0, 4.0), i
         if result[low] > result[high]:
             log.warning("Invalid %s range; using defaults.", prefix)
             result[low], result[high] = defaults[low], defaults[high]
+    if "newsfeed_weights" in raw:
+        result["newsfeed_weights"] = _load_newsfeed_weights(raw["newsfeed_weights"])
     return result
+
+
+def _load_newsfeed_weights(raw):
+    weights = NEWSFEED_WEIGHTS.copy()
+    if not isinstance(raw, dict):
+        log.warning("Invalid newsfeed_weights object; using defaults.")
+        return weights
+    for key in weights.keys() & raw.keys():
+        value = raw[key]
+        if value is False:
+            weights[key] = 0
+        elif value is not True:
+            try:
+                if type(value) in (int, float) and value >= 0 and math.isfinite(value):
+                    weights[key] = value
+                    continue
+            except OverflowError:
+                pass
+            log.warning("Invalid newsfeed weight for %s; using default.", key)
+    return weights
 

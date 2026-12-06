@@ -116,7 +116,7 @@ function DynamicNewsManager:StartGroupConversation()
         with patch('newsfeed.random.random', return_value=0):
             for conversation in chatter['conversations']:
                 feed.chatter['conversations'] = [conversation]
-                turns = feed.dispatch()
+                turns = feed.dispatch(allow_events=False)
                 self.assertFalse(any('%' in t.text for t in turns))
                 self.assertEqual(turns[0].delay, 0)
                 self.assertTrue(all(REPLY_DELAY_RANGE[0] <= t.delay <= REPLY_DELAY_RANGE[1] for t in turns[1:]))

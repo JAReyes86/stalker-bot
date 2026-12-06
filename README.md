@@ -138,7 +138,8 @@ Chatter advances RP time at one minute per elapsed real minute, retaining sub-mi
 | --- | --- |
 | `bot.py` | Daemon startup and guild command synchronization |
 | `cogs/clock.py` | Clock persistence, scheduling, status/GM commands and delivery |
-| `newsfeed.py` | Imported JSON validation, speaker selection and conversation planning |
+| `newsfeed.py` | Imported chatter, conversation planning and weighted Zone dispatch selection |
+| `newsfeed_events.py` | Zone event templates and default callsign, sector and loot pools |
 | `pda.py` | PDA styling and private command/error replies |
 | `data/state.json` | Runtime clock and configured channel (ignored by Git) |
 | `tests/` | Offline daemon and JSON pool tests |
@@ -148,7 +149,7 @@ Old SQLite files are no longer opened or modified. Existing local campaign datab
 ## Verification
 
 ```bash
-python -m compileall -q bot.py cogs pda.py newsfeed.py factions.py pacing.py bot_config.py scripts
+python -m compileall -q bot.py cogs pda.py newsfeed.py newsfeed_events.py factions.py pacing.py bot_config.py scripts
 python -m unittest discover -s tests -v
 ```
 
@@ -159,3 +160,23 @@ Pacing settings are read on startup by `pacing.py`; restart the bot after changi
 ### Visual bot configuration
 
 In [StalkerWeb](https://jareyes86.github.io/stalker-web/), open **Settings**, adjust the timing values, and download `bot_config.json`. Place it beside `bot.py` on the bot host. The bot rereads the file as it schedules dispatches and conversations; a currently scheduled delay finishes before changes take effect. Missing, malformed, or invalid values fall back to the existing defaults (including configured pacing environment values). The JSON file takes precedence over those environment values for valid fields. The idle threshold is checked at the next scheduled dispatch, not continuously. Channel selection remains `/setchannel`; faction filters are not currently supported. Discord rate-limit backoff remains enabled.
+
+### Newsfeed events
+
+Add `newsfeed_weights` to `bot_config.json` to tune the mix. These are the defaults.
+
+```json
+{
+  "newsfeed_weights": {
+    "chatter": 74,
+    "fights": 12,
+    "death_reports": 3,
+    "obituaries": 1,
+    "loot_found": 10
+  }
+}
+```
+
+Weights are relative and apply once per standard Zone dispatch. `chatter` covers existing single posts and conversations. Set an entry to `0` or `false` to disable it, or use `true` for its default weight. Omitted or invalid entries use their defaults. If all entries are disabled, the feed uses existing chatter. Weight changes take effect on the next dispatch.
+
+The event sectors default to the current South and North Zone region list. To change the list, create `data/pda_event_pools.json` with a `sectors` array, for example `{"sectors": ["Cordon", "Radar"]}`, then restart the bot. The same file can override `callsigns`, `weapons`, `gear`, `medical`, `artifacts` and `parts` with arrays of strings. Include articles or quantities in item names, such as `"a clean AK-74"`. Missing, empty or invalid arrays use the built-in pools.

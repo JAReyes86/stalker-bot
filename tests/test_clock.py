@@ -9,8 +9,12 @@ import textwrap
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
+import discord
+
 from bot import StalkerBot
+from bot_config import NEWSFEED_WEIGHTS
 from cogs.clock import ClockCog, DEFAULT_STATE, ROLLOVER_QUOTES, advance, load_state, save_state, time_phase, idle_window_seconds
+from newsfeed import Newsfeed
 
 
 class StateTests(unittest.TestCase):
@@ -88,6 +92,43 @@ class StateTests(unittest.TestCase):
 
 
 class DaemonTests(unittest.IsolatedAsyncioTestCase):
+    async def test_all_event_categories_send_through_standard_dispatch(self):
+        channel = Mock(send=AsyncMock())
+        bot = Mock()
+        bot.get_channel.return_value = channel
+        state = {**DEFAULT_STATE, "day": 2, "hour": 9, "minute": 12, "channel_id": 42}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "data").mkdir()
+            (root / "data" / "pda_event_pools.json").write_text('{"sectors": ["Radar"]}', encoding="utf-8")
+            feed = Newsfeed(root)
+            with patch("cogs.clock.load_state", return_value=state), \
+                 patch.dict("os.environ", {"PDA_WEBHOOK_URL": ""}), patch("cogs.clock.save_state"), \
+                 patch("cogs.clock.monotonic", return_value=100), \
+                 patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep, \
+                 patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
+                cog = ClockCog(bot, newsfeed=feed)
+                for category, expected in (("fights", "Heavy shooting"), ("death_reports", "Confirmed dead"),
+                                           ("obituaries", "We were drinking"), ("loot_found", "off a body")):
+                    with self.subTest(category=category):
+                        weights = {key: key == category for key in NEWSFEED_WEIGHTS}
+                        feed.config_path.write_text(json.dumps({"newsfeed_weights": weights}), encoding="utf-8")
+                        channel.send.reset_mock()
+                        if category == "fights":
+                            response = Mock(status=429, reason="Too Many Requests", headers={"Retry-After": "7"})
+                            channel.send.side_effect = [discord.HTTPException(response, "Slow down"), None]
+                        else:
+                            channel.send.side_effect = None
+                        self.assertTrue(await cog.post_dispatch())
+                        embeds = [call.kwargs["embed"] for call in channel.send.await_args_list]
+                        self.assertEqual(len(embeds), 2 if category == "fights" else 1)
+                        self.assertEqual(embeds[0].description, embeds[-1].description)
+                        self.assertIn(expected, embeds[-1].description)
+                        self.assertIn("Radar", embeds[-1].description)
+                        self.assertTrue(embeds[-1].author.name.startswith("[09:12]"))
+                        self.assertIsNotNone(state["last_activity_at"])
+                sleep.assert_awaited_once_with(7)
+
     async def test_rollover_delivery_and_quote_rotation(self):
         channel = Mock()
         channel.send = AsyncMock()
@@ -150,6 +191,7 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
                         for extension in EXTENSIONS:
                             await bot.load_extension(extension)
                     assert set(bot.cogs) == {"ClockCog"}
+                    assert bot.cogs["ClockCog"].newsfeed is bot.newsfeed
                     expected = {"setchannel", "settime", "advancetime", "pausetime", "zonetime"}
                     assert {c.name for c in bot.tree.get_commands()} == expected
                     bot.tree.sync = AsyncMock(return_value=[])

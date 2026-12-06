@@ -8,7 +8,9 @@ from unittest.mock import patch
 import os
 from pacing import delay_window
 
+from bot_config import NEWSFEED_WEIGHTS
 from newsfeed import FACTIONS, FLAVOR, Newsfeed, load_pool, valid_chatter, valid_names
+from newsfeed_events import EVENT_POOLS, LOOT_TEMPLATES
 
 
 class PoolTests(unittest.TestCase):
@@ -74,6 +76,64 @@ class PoolTests(unittest.TestCase):
                         {"text": 5}, {"text": "x" * 3001}):
             self.assertFalse(valid_chatter({"entries": [{**entry, **changes}]}))
 
+    def test_event_weights_reload_and_all_disabled_falls_back_to_chatter(self):
+        self.write("data", "pda_chatter.json", self.chatter)
+        self.write("data", "pda_event_pools.json", {"callsigns": [], "sectors": [], "weapons": []})
+        feed = Newsfeed(self.root)
+        disabled = dict.fromkeys(NEWSFEED_WEIGHTS, False)
+        previous_speaker = None
+        for category in ("fights", "death_reports", "obituaries", "loot_found"):
+            with self.subTest(category=category):
+                self.write("", "bot_config.json", {"newsfeed_weights": {**disabled, category: 1e308}})
+                with patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
+                    first, = feed.dispatch()
+                    first_template = feed._last_event_templates[category]
+                    second, = feed.dispatch()
+                self.assertNotEqual(first_template, feed._last_event_templates[category])
+                self.assertNotEqual(first.speaker, previous_speaker)
+                self.assertNotEqual(first.speaker, second.speaker)
+                self.assertIn(EVENT_POOLS["sectors"][0], first.text)
+                self.assertNotRegex(first.text, r"\{\w+\}")
+                self.assertEqual(first.delay, 0)
+                previous_speaker = second.speaker
+        self.write("", "bot_config.json", {"newsfeed_weights": disabled})
+        self.assertEqual(feed.dispatch()[0].text, "Hello Zone.")
+
+    def test_all_loot_types_use_their_pool_and_rotate_templates(self):
+        items = {kind: [f"some test {kind}"] for kind in LOOT_TEMPLATES}
+        self.write("data", "pda_event_pools.json", {**items, "callsigns": ["Test Witness"], "sectors": ["Test Siding"]})
+        weights = {key: key == "loot_found" for key in NEWSFEED_WEIGHTS}
+        self.write("", "bot_config.json", {"newsfeed_weights": weights})
+        feed = Newsfeed(self.root)
+        for kind, (item,) in items.items():
+            with self.subTest(kind=kind):
+                def choose(values):
+                    return kind if values == tuple(LOOT_TEMPLATES) else values[0]
+
+                with patch("newsfeed.random.choice", side_effect=choose):
+                    first, = feed.dispatch()
+                    second, = feed.dispatch()
+                for turn in (first, second):
+                    self.assertIn(item, turn.text)
+                    self.assertIn("Test Siding", turn.text)
+                self.assertEqual(first.speaker, "Test Witness")
+                self.assertNotEqual(first.speaker, second.speaker)
+                self.assertNotEqual(first.text, second.text)
+
+    def test_casualty_and_sender_callsigns_rotate_together(self):
+        callsigns = ["Sender", "Casualty", "Other Sender", "Other Casualty"]
+        self.write("data", "pda_event_pools.json", {"callsigns": callsigns})
+        weights = {key: key == "death_reports" for key in NEWSFEED_WEIGHTS}
+        self.write("", "bot_config.json", {"newsfeed_weights": weights})
+        feed = Newsfeed(self.root)
+        with patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
+            first, = feed.dispatch()
+            second, = feed.dispatch()
+        self.assertEqual(first.speaker, "Sender")
+        self.assertIn("Confirmed dead: Casualty.", first.text)
+        self.assertEqual(second.speaker, "Other Sender")
+        self.assertIn("Other Casualty is down", second.text)
+
 
 class PacingTests(unittest.TestCase):
     def test_defaults_custom_windows_and_invalid_config(self):
@@ -87,8 +147,9 @@ class PacingTests(unittest.TestCase):
                 self.assertEqual(delay_window("PDA_REPLY",(2,4)),(2,4))
 
     def test_both_conversation_kinds_use_runtime_reply_window(self):
-        feed = Newsfeed.__new__(Newsfeed)
-        feed.names = {}
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        feed = Newsfeed(Path(directory.name))
         for kind in ("alternating","group"):
             conversation = {"faction":"loner","kind":kind,"delay_seconds":[8,10],"ranks":["novice"],
                 "turns":[{"speaker":0,"text":"Hello"},{"speaker":1,"text":"Reply"},{"speaker":0,"text":"Copy"}]}
@@ -97,6 +158,6 @@ class PacingTests(unittest.TestCase):
                 with patch("newsfeed.REPLY_DELAY_RANGE",(2,4)), \
                      patch("newsfeed.random.random",return_value=0), \
                      patch("newsfeed.random.uniform",return_value=delay) as sample:
-                    turns = feed.dispatch()
+                    turns = feed.dispatch(allow_events=False)
                 self.assertEqual([t.delay for t in turns],[0,delay,delay])
                 self.assertEqual(sample.call_args_list,[unittest.mock.call(2,4)]*2)

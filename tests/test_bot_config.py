@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from bot_config import load_config
+from bot_config import NEWSFEED_WEIGHTS, load_config
 
 class ConfigTests(unittest.TestCase):
     def test_missing_partial_invalid_and_reload(self):
@@ -19,3 +19,17 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config["idle_minutes"], 10)
             path.write_text('{', encoding="utf-8")
             self.assertEqual(load_config(path)["idle_minutes"], 10)
+
+    def test_newsfeed_weights_accept_numbers_and_toggles_with_per_key_fallbacks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bot_config.json"
+            self.assertEqual(load_config(path)["newsfeed_weights"], NEWSFEED_WEIGHTS)
+            path.write_text(json.dumps({"newsfeed_weights": {
+                "chatter": True, "fights": 0.5, "death_reports": False,
+                "obituaries": -1, "loot_found": float("inf"), "unknown": 12,
+            }}), encoding="utf-8")
+            self.assertEqual(load_config(path)["newsfeed_weights"], {
+                **NEWSFEED_WEIGHTS, "fights": 0.5, "death_reports": 0,
+            })
+            path.write_text('{"newsfeed_weights": []}', encoding="utf-8")
+            self.assertEqual(load_config(path)["newsfeed_weights"], NEWSFEED_WEIGHTS)

@@ -8,6 +8,7 @@ import sys
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
+from newsfeed import Newsfeed
 
 EXTENSIONS = ("cogs.clock",)
 
@@ -19,6 +20,7 @@ class StalkerBot(commands.Bot):
         # Default intents only: no privileged intents needed for slash commands.
         super().__init__(command_prefix=commands.when_mentioned, intents=discord.Intents.default())
         self.guild_id = guild_id
+        self.newsfeed = Newsfeed()
 
     async def setup_hook(self) -> None:
         for ext in EXTENSIONS:

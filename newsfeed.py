@@ -1,4 +1,4 @@
-"""Select imported PDA dispatches and scripted NPC conversations."""
+"""Select imported PDA chatter, scripted conversations, and generated Zone events."""
 from __future__ import annotations
 
 import json
@@ -10,6 +10,7 @@ from typing import Any, Callable
 
 from pacing import REPLY_DELAY_RANGE
 from bot_config import load_config
+from newsfeed_events import ANOMALIES, EVENT_POOLS, EVENT_TEMPLATES, LOOT_TEMPLATES, MUTANTS, RIVALS
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent
@@ -91,8 +92,57 @@ def load_pool(filename: str, validate: Callable[[Any], bool], root: Path = ROOT)
 
 class Newsfeed:
     def __init__(self, root: Path = ROOT) -> None:
+        self.config_path = root / "bot_config.json"
         self.names = load_pool("npc_names.json", valid_names, root)
         self.chatter = load_pool("pda_chatter.json", valid_chatter, root)
+        self.event_pools = self._load_event_pools(root / "data" / "pda_event_pools.json")
+        self._last_event_templates: dict[str, str] = {}
+        self._last_event_names: set[str] = set()
+
+    @staticmethod
+    def _load_event_pools(path: Path) -> dict:
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return raw
+            log.warning("Invalid PDA event pools: %s", path)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError):
+            log.warning("Could not read PDA event pools: %s", path)
+        return {}
+
+    def _event_pool(self, key: str) -> list[str] | tuple[str, ...]:
+        pool = self.event_pools.get(key)
+        return [value.strip() for value in pool] if _strings(pool) else EVENT_POOLS[key]
+
+    def _event_callsign(self, excluded: set[str]) -> str:
+        choices = [name for name in self._event_pool("callsigns") if name.casefold() not in excluded]
+        if not choices:
+            choices = [name for name in EVENT_POOLS["callsigns"] if name.casefold() not in excluded]
+        return random.choice(choices)
+
+    def _event(self, category: str) -> "Transmission":
+        speaker = self._event_callsign(self._last_event_names)
+        names = {speaker.casefold()}
+        fields = {"speaker": speaker, "sector": random.choice(self._event_pool("sectors"))}
+        if category == "loot_found":
+            item_type = random.choice(tuple(LOOT_TEMPLATES))
+            templates = LOOT_TEMPLATES[item_type]
+            fields["item"] = random.choice(self._event_pool(item_type))
+        else:
+            templates = EVENT_TEMPLATES[category]
+            faction, rival = random.choice(RIVALS)
+            fields.update(faction=faction, rival=rival, mutants=random.choice(MUTANTS), anomaly=random.choice(ANOMALIES))
+            if category in ("death_reports", "obituaries"):
+                fallen = self._event_callsign(self._last_event_names | names)
+                fields["fallen"] = fallen
+                names.add(fallen.casefold())
+        template = random.choice([line for line in templates if line != self._last_event_templates.get(category)])
+        transmission = Transmission(speaker, template.format(**fields))
+        self._last_event_templates[category] = template
+        self._last_event_names = names
+        return transmission
 
     def speaker(self, faction: str) -> str:
         pool = self.names.get("factions", {}).get(faction, {})
@@ -119,7 +169,16 @@ class Newsfeed:
         turn = self.single()
         return turn.speaker, turn.text
 
-    def dispatch(self, *, allow_conversation: bool = True) -> list["Transmission"]:
+    def dispatch(self, *, allow_conversation: bool = True, allow_events: bool = True) -> list["Transmission"]:
+        config = load_config(self.config_path, reply=REPLY_DELAY_RANGE)
+        if allow_events:
+            weights = config["newsfeed_weights"]
+            largest = max(weights.values())
+            if largest:
+                category = random.choices(tuple(weights), weights=[value / largest for value in weights.values()])[0]
+                if category != "chatter":
+                    return [self._event(category)]
+
         conversations = self.chatter.get("conversations", [])
         if not allow_conversation or not conversations or random.random() >= 0.5:
             return [self.single()]
@@ -143,7 +202,6 @@ class Newsfeed:
         first = speakers[conversation["turns"][0]["speaker"]].split()[0]
         other = speakers[conversation["turns"][1]["speaker"]].split()[0]
         result = []
-        config = load_config(reply=REPLY_DELAY_RANGE)
         reply_delay = (config["reply_min_seconds"], config["reply_max_seconds"])
         ranks = {role: random.choice(conversation["ranks"]) for role in speakers}
         for index, turn in enumerate(conversation["turns"]):

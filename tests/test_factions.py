@@ -101,7 +101,7 @@ class CompactFormatterTests(unittest.TestCase):
         feed = Newsfeed.__new__(Newsfeed)
         feed.names = {}
         feed.chatter = {'entries': [{'faction':'duty', 'text':'Hold position.', 'icon_url':'https://example.test/npc.webp'}]}
-        turn = feed.dispatch(allow_conversation=False)[0]
+        turn = feed.single()
         self.assertEqual(turn.faction,'duty')
         self.assertEqual(turn.icon_url,'https://example.test/npc.webp')
         e = self.embed(speaker=turn.speaker, message=turn.text, faction=turn.faction, icon_url=turn.icon_url)

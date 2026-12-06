@@ -10,7 +10,7 @@ import random
 import tempfile
 from time import monotonic, time as wall_time
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 import discord
 from discord import app_commands
@@ -19,6 +19,9 @@ import pda
 from newsfeed import Newsfeed, Transmission
 from pacing import DISPATCH_DELAY_RANGE
 from bot_config import load_config
+
+if TYPE_CHECKING:
+    from bot import StalkerBot
 
 log = logging.getLogger(__name__)
 
@@ -122,9 +125,9 @@ def time_phase(hour: int) -> str:
 # Cog
 # ---------------------------------------------------------------------------
 class ClockCog(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
+    def __init__(self, bot: commands.Bot, *, newsfeed: Newsfeed | None = None) -> None:
         self.bot = bot
-        self.newsfeed = Newsfeed()
+        self.newsfeed = newsfeed if newsfeed is not None else Newsfeed()
         self.webhook = None
         webhook_url = os.getenv("PDA_WEBHOOK_URL", "").strip()
         if webhook_url:
@@ -172,7 +175,8 @@ class ClockCog(commands.Cog):
                         self._advance_clock(hours=1)
                         self._clock_anchor = monotonic()
                         save_state(self.state)
-            turns = self.newsfeed.dispatch(allow_conversation=header == "PDA // ZONE DISPATCH")
+            zone_dispatch = header == "PDA // ZONE DISPATCH"
+            turns = self.newsfeed.dispatch(allow_conversation=zone_dispatch, allow_events=zone_dispatch)
             for turn in turns:
                 if turn.delay:
                     await asyncio.sleep(turn.delay)
@@ -395,5 +399,5 @@ class ClockCog(commands.Cog):
                                             status="Automatic clock status updated."))
 
 
-async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(ClockCog(bot))
+async def setup(bot: StalkerBot) -> None:
+    await bot.add_cog(ClockCog(bot, newsfeed=bot.newsfeed))
