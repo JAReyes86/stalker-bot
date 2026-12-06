@@ -9,7 +9,7 @@ import os
 from pacing import delay_window
 
 from bot_config import NEWSFEED_WEIGHTS
-from newsfeed import FACTIONS, FLAVOR, Newsfeed, load_pool, valid_chatter, valid_names
+from newsfeed import FACTIONS, FLAVOR, Newsfeed, clean_message, load_pool, load_regions, valid_chatter, valid_names
 from newsfeed_events import EVENT_POOLS, LOOT_TEMPLATES
 
 
@@ -26,6 +26,21 @@ class PoolTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return path
+
+    def test_region_sections_and_invalid_fallback(self):
+        path = self.root / 'Stalker RP Regions.md'
+        self.assertEqual(load_regions(path), EVENT_POOLS['sectors'])
+        path.write_text('## South Zone\n- Cordon\n## North Zone\n- Radar\n', encoding='utf-8')
+        self.assertEqual(load_regions(path), ('Cordon', 'Radar'))
+        self.assertEqual(Newsfeed(self.root)._event_pool('sectors'), ('Cordon', 'Radar'))
+        path.write_text('## South Zone\n- Cordon\n', encoding='utf-8')
+        self.assertEqual(load_regions(path), EVENT_POOLS['sectors'])
+
+    def test_rejects_unresolved_tokens_and_normalizes_formatting(self):
+        for value in ('', '$whats', '{missing}', '{}', '%speaker_name%'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                clean_message(value)
+        self.assertEqual(clean_message(' Hello  stalker .. '), 'Hello stalker.')
 
     def test_data_pool_takes_priority_over_docs(self):
         self.write("data", "pda_chatter.json", self.chatter)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import random
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -27,6 +28,38 @@ FLAVOR = [
     "Bloodsucker sign near the underpass. Travel in pairs.",
     "Rain moving in. Detectors may misread.",
 ]
+
+def clean_message(text: str) -> str:
+    """Normalize formatting and reject unresolved template markers."""
+    text = re.sub(r'[ \t]+', ' ', text).strip()
+    text = re.sub(r'\s+([,.!?;:])', r'\1', text)
+    text = re.sub(r'([,.!?;:])\1+', r'\1', text)
+    if not text or re.search(r'\$[\w]+|%[\w]+%|\{[^{}]*\}|\$\{|\$\s*$', text):
+        raise ValueError('unresolved or empty message placeholder')
+    return text
+
+
+def load_regions(path: Path) -> tuple[str, ...]:
+    try:
+        text = path.read_text(encoding='utf-8-sig')
+        groups = {'South Zone': [], 'North Zone': []}
+        current = None
+        for line in text.splitlines():
+            heading = re.match(r'^\s*##\s+(.+?)\s*$', line)
+            if heading:
+                current = heading.group(1)
+            item = re.match(r'^\s*[-*]\s+(.+?)\s*$', line)
+            if item and current in groups:
+                groups[current].append(item.group(1))
+        regions = groups['South Zone'] + groups['North Zone']
+        if all(groups.values()) and _strings(regions):
+            return tuple(regions)
+        log.warning('Invalid region file: %s', path)
+    except FileNotFoundError:
+        pass
+    except (OSError, UnicodeDecodeError):
+        log.warning('Could not read region file: %s', path)
+    return EVENT_POOLS['sectors']
 
 
 def _strings(value: Any) -> bool:
@@ -96,6 +129,7 @@ class Newsfeed:
         self.names = load_pool("npc_names.json", valid_names, root)
         self.chatter = load_pool("pda_chatter.json", valid_chatter, root)
         self.event_pools = self._load_event_pools(root / "data" / "pda_event_pools.json")
+        self.regions = load_regions(root / 'Stalker RP Regions.md')
         self._last_event_templates: dict[str, str] = {}
         self._last_event_names: set[str] = set()
 
@@ -114,7 +148,7 @@ class Newsfeed:
 
     def _event_pool(self, key: str) -> list[str] | tuple[str, ...]:
         pool = self.event_pools.get(key)
-        return [value.strip() for value in pool] if _strings(pool) else EVENT_POOLS[key]
+        return [value.strip() for value in pool] if _strings(pool) else (self.regions if key == 'sectors' else EVENT_POOLS[key])
 
     def _event_callsign(self, excluded: set[str]) -> str:
         choices = [name for name in self._event_pool("callsigns") if name.casefold() not in excluded]
@@ -139,7 +173,14 @@ class Newsfeed:
                 fields["fallen"] = fallen
                 names.add(fallen.casefold())
         template = random.choice([line for line in templates if line != self._last_event_templates.get(category)])
-        transmission = Transmission(speaker, template.format(**fields))
+        try:
+            if any(not str(value).strip() for value in fields.values()):
+                raise ValueError('empty event field')
+            message = clean_message(template.format(**fields))
+        except (ValueError, KeyError, IndexError):
+            log.warning('Rejected malformed %s event template', category)
+            message = FLAVOR[0]
+        transmission = Transmission(speaker, message)
         self._last_event_templates[category] = template
         self._last_event_names = names
         return transmission
@@ -162,7 +203,8 @@ class Newsfeed:
         if not self.chatter:
             return Transmission("Field network", random.choice(FLAVOR), faction="other")
         entry = random.choice(self.chatter["entries"])
-        return Transmission(self.speaker(entry["faction"]), entry["text"], faction=entry["faction"],
+        text = entry['text'].replace('$whats', 'emissions').replace('$what', 'emission')
+        return Transmission(self.speaker(entry["faction"]), text, faction=entry["faction"],
                             icon_url=entry.get("icon_url"))
 
     def transmission(self) -> tuple[str, str]:

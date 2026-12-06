@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 import discord
+from newsfeed import clean_message, FLAVOR
 from discord import app_commands
 
 from factions import faction_style, patch_url, safe_icon_url
@@ -45,9 +46,19 @@ def dispatch_embed(*, speaker: str, message: str, faction: str, hour: int,
     suffix = f", {style.label}"
     if style.emoji:
         suffix += f" {style.emoji}"
+    try:
+        speaker = clean_message(speaker)
+    except ValueError:
+        log.warning("Rejected malformed PDA speaker")
+        speaker = "Field network"
     name = discord.utils.escape_mentions(" ".join(speaker.split())) or "Field network"
     # Reserve room for timestamp and faction even for unusually long imported names.
     name = name[:max(0, 256 - len(prefix) - len(suffix))]
+    try:
+        message = clean_message(message)
+    except ValueError:
+        log.warning("Rejected malformed PDA transmission")
+        message = FLAVOR[0]
     body = text(message).strip() or "…"
     if len(body) > 4096:
         body = body[:4093].rstrip("\\") + "…"

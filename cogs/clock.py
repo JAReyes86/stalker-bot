@@ -16,7 +16,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 import pda
-from newsfeed import Newsfeed, Transmission
+from newsfeed import Newsfeed, Transmission, clean_message
 from pacing import DISPATCH_DELAY_RANGE
 from bot_config import load_config
 
@@ -245,6 +245,11 @@ class ClockCog(commands.Cog):
         """Send queued transitions serially through the normal retry path."""
         while self._pending_rollovers:
             day, quote = self._pending_rollovers[0]
+            try:
+                quote = clean_message(quote)
+            except ValueError:
+                log.warning("Rejected malformed rollover quote")
+                quote = ROLLOVER_QUOTES[0]
             embed = discord.Embed(description=f"{quote}\n\nDay {day}.", colour=0xB59A55)
             if self.webhook is not None:
                 try:
