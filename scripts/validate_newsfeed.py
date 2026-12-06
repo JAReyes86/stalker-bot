@@ -3,26 +3,25 @@ import random
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cogs.clock import ROLLOVER_QUOTES
-from newsfeed import FLAVOR, Newsfeed, clean_message
-from newsfeed_events import EVENT_TEMPLATES, LOOT_TEMPLATES, SEMETSKY_TEMPLATES
+from stalker_bot.newsfeed import FLAVOR, Newsfeed
+from stalker_bot.newsfeed_events import EVENT_TEMPLATES, LOOT_TEMPLATES, SEMETSKY_TEMPLATES
+from stalker_bot.utils import clean_message, render_chatter, render_reply
 
 
-def main():
+def main() -> None:
     random.seed(42)
     feed = Newsfeed()
     count = 0
     for entry in feed.chatter.get('entries', []):
-        clean_message(entry['text'].replace('$whats', 'emissions').replace('$what', 'emission'))
+        clean_message(render_chatter(entry["text"]))
         count += 1
     for conversation in feed.chatter.get('conversations', []):
         for turn in conversation['turns']:
-            text = turn['text']
-            for token in ('%speaker_name%', '%speaker_first_name%', '%other_first_name%'):
-                text = text.replace(token, 'Stalker')
-            clean_message(text)
+            clean_message(render_reply(turn["text"], "Stalker", "Stalker", "Stalker"))
             count += 1
     fields = dict(sector='Cordon', speaker='Rook', fallen='Moth', faction='Duty',
                   rival='Freedom', mutants='boars', anomaly='a Vortex', item='a rifle')

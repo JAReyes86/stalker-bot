@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import discord
 from discord import app_commands
 from cogs.clock import ClockCog, DEFAULT_STATE, time_phase
-import pda
-from newsfeed import Transmission
+from stalker_bot import pda
+from stalker_bot.newsfeed import Transmission
 
 
 def interaction():

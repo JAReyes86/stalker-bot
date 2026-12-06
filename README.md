@@ -1,6 +1,6 @@
 # StalkerBot
 
-StalkerBot advances the campaign Zone clock and posts ambient chatter to Discord. [StalkerWeb](https://jareyes86.github.io/stalker-web/), the browser tabletop companion, lives in a separate checkout and uses the current time in Europe/Kyiv. See [CHANGELOG.md](CHANGELOG.md) for project history and [SPLIT-CHECKLIST.md](SPLIT-CHECKLIST.md) for the publishing handoff.
+StalkerBot advances the campaign Zone clock and posts ambient chatter to Discord. [StalkerWeb](https://jareyes86.github.io/stalker-web/), the browser tabletop companion, lives in a separate checkout and uses the current time in Europe/Kyiv. See [CHANGELOG.md](CHANGELOG.md) for project history and the [repository split checklist](docs/SPLIT-CHECKLIST.md) for the publishing handoff.
 
 ## StalkerBot setup
 
@@ -47,7 +47,7 @@ Start the daemon from the repository root:
 python bot.py
 ```
 
-On Wispbyte or another lightweight Python host, use that same startup command and install `requirements.txt`. Keep the source tree (including generated `data/` pools) together and persist the writable `data/` directory across restarts.
+On Wispbyte or another lightweight Python host, use that same startup command and install `requirements.txt`. Deploy the full checkout, including `stalker_bot/`, `cogs/`, `docs/`, `assets/`, and the generated `data/` pools. Persist the writable `data/` directory across restarts.
 
 Slash commands sync to `GUILD_ID` on startup, replacing the old guild command list. Run `/setchannel` to select `#pda-newsfeed`, including when using a webhook so channel fallback is available. A webhook posts to its own configured Discord channel; select a webhook for the same newsfeed. Webhook mode still requires the bot token and guild ID for clock commands. Invalid webhook configuration or delivery failures fall back to bot channel posting.
 
@@ -106,7 +106,7 @@ PDA_PATCH_BASE_URL=https://raw.githubusercontent.com/OWNER/REPO/BRANCH/assets/pa
 
 A static host can use any equivalent HTTP(S) directory URL. Files must be published at that location; a local path cannot be used by Discord. Publish the bot’s patch files at the configured URL before enabling icons. The formatter appends the filename, checks that the local mapped asset exists, and rejects invalid URLs. Unset/invalid base URLs, missing local files, and factions without patches produce text-only author rows. Remote hosting availability is controlled by your host and is not probed by the bot. An optional `icon_url` on a standalone chatter entry takes precedence when it is a valid HTTP(S) URL; otherwise the faction patch is used.
 
-All 11 supplied `.webp` patches were visually inspected. Mapping, labels, accent colours, aliases and an optional future emoji tag slot live in **`factions.py`**, under `FACTION_STYLES`. To swap a patch, change its `patch` filename there and publish the replacement asset. Files are relative to `assets/patches/`:
+All 11 supplied `.webp` patches were visually inspected. Mapping, labels, accent colours, aliases and an optional future emoji tag slot live in [`FACTION_STYLES`](stalker_bot/factions.py). To swap a patch, change its `patch` filename there, publish the replacement asset, and restart the bot to refresh its local asset checks. Files are relative to `assets/patches/`:
 
 | Faction | Patch file |
 | --- | --- |
@@ -126,7 +126,7 @@ All 11 supplied `.webp` patches were visually inspected. Mapping, labels, accent
 
 The mapping includes all faction keys currently present in both imported JSON pools. Tests check the complete local WebP inventory, valid paths/headers, aliases, URL fallbacks, faction colours, compact output, Discord length limits and chained delivery.
 
-## Persistence and layout
+## Persistence
 
 The bot creates `data/state.json` on first run with Day 1, 12:00. It stores hours, minutes and the last successful NPC activity timestamp (`last_activity_at`, Unix seconds). Existing state files migrate without resetting their RP time. Each scheduled tick attempts a dispatch. It adds one RP hour only when the last successful NPC post was at least `PDA_IDLE_MINUTES` real minutes ago (default 10). With recent chatter it skips that hour bump and uses elapsed whole minutes instead. The scheduler waits a fresh randomized 10–300 seconds after each completed dispatch/conversation before starting another. Startup also waits once, so restarts do not send immediately. Long conversations do not create a backlog of catch-up starters. Pausing suspends automatic progression and chatter; explicit GM-requested posts remain available with frozen timestamps. State saves are atomic; missing/corrupt state resets to defaults. Back up this file on your host.
 
@@ -134,32 +134,38 @@ Chatter advances RP time at one minute per elapsed real minute, retaining sub-mi
 
 `PDA_IDLE_MINUTES=10` controls the inactivity threshold, independently of dispatch/reply pacing. `CLOCK_TEST_MINUTES` is retired and ignored; use `PDA_DISPATCH_MIN_SECONDS` and `PDA_DISPATCH_MAX_SECONDS` for testing or tuning. Invalid, nonpositive or nonfinite idle values fall back to 10. Restarting preserves the last activity age for the idle check, but does not add offline minutes to RP time. Pausing/resuming and explicitly setting RP time reset the elapsed-minute anchor so paused time and time before a correction are not added later. Timing tests use fake clocks and mocked sends and do not modify live state.
 
+Old SQLite files are no longer opened or modified. Existing local campaign databases are left on disk for archival purposes; no inventory/combat schema or queries remain in the daemon.
+
+## Project structure
+
 | Path | Purpose |
 | --- | --- |
-| `bot.py` | Daemon startup and guild command synchronization |
-| `cogs/clock.py` | Clock persistence, scheduling, status/GM commands and delivery |
-| `newsfeed.py` | Imported chatter, conversation planning and weighted Zone dispatch selection |
-| `newsfeed_events.py` | Zone event templates and default callsign, sector and loot pools |
-| `pda.py` | PDA styling and private command/error replies |
-| `data/state.json` | Runtime clock and configured channel (ignored by Git) |
-| `tests/` | Offline daemon and JSON pool tests |
+| `bot.py` | Startup, extension registration, and guild command sync |
+| `cogs/` | Discord slash commands, clock scheduling, persistence, and delivery |
+| `stalker_bot/` | Newsfeed selection and event templates, pacing and config, faction styling, PDA embeds, and shared helpers |
+| `data/` | Generated JSON pools and ignored runtime state |
+| `assets/patches/` | Faction icons used in PDA embeds |
+| `docs/` | Zone lore and repository planning references |
+| `scripts/` and `tests/` | Data import, newsfeed validation, and offline tests |
 
-Old SQLite files are no longer opened or modified. Existing local campaign databases are left on disk for archival purposes; no inventory/combat schema or queries remain in the daemon.
+- Add a cog under `cogs/` with an async `setup(bot)` function and register its dotted module path in `EXTENSIONS` in [`bot.py`](bot.py).
+- Add event lines to the relevant pool in [`newsfeed_events.py`](stalker_bot/newsfeed_events.py). A new weighted category also needs a default in [`bot_config.py`](stalker_bot/bot_config.py) and a generation path in [`newsfeed.py`](stalker_bot/newsfeed.py).
+- Put runtime JSON pools in `data/` and validate new schemas at the point where the package loads them. Regenerate imported pools with the importer and restart the bot after changing a static pool.
 
 ## Verification
 
 ```bash
-python -m compileall -q bot.py cogs pda.py newsfeed.py newsfeed_events.py factions.py pacing.py bot_config.py scripts
+python -m compileall -q bot.py cogs stalker_bot scripts tests
 python -m unittest discover -s tests -v
 ```
 
 Python tests cover importer discovery/encoding/recovery, source flow adapters, generated pool contracts, stable speakers, delays, serialized chains, clock behavior and mocked channel/webhook delivery.
 
-Pacing settings are read on startup by `pacing.py`; restart the bot after changing them. Each min/max pair must be finite, positive seconds with min ≤ max; invalid pairs fall back together to their defaults. Runtime reply pacing overrides the Lua-derived timing metadata in imported JSON while preserving that metadata for source inspection. Normal Discord 429 handling remains inside discord.py. Surfaced 429/`RateLimited` errors additionally receive up to three send attempts, respecting `Retry-After`/`retry_after`, refreshing the RP timestamp per attempt, and aborting the remaining chain on exhaustion. Exhausted webhook rate limits defer delivery rather than bypassing the limit through the bot channel; later scheduled dispatches continue normally.
+The bot reads pacing environment variables at startup. Restart it after changing them. Each min/max pair must be finite, positive seconds with min ≤ max; invalid pairs fall back together to their defaults. Runtime reply pacing overrides the Lua-derived timing metadata in imported JSON while preserving that metadata for source inspection. Normal Discord 429 handling remains inside discord.py. Surfaced 429/`RateLimited` errors additionally receive up to three send attempts, respecting `Retry-After`/`retry_after`, refreshing the RP timestamp per attempt, and aborting the remaining chain on exhaustion. Exhausted webhook rate limits defer delivery rather than bypassing the limit through the bot channel; later scheduled dispatches continue normally.
 
 ### Visual bot configuration
 
-In [StalkerWeb](https://jareyes86.github.io/stalker-web/), open **Settings**, adjust the timing values, and download `bot_config.json`. Place it beside `bot.py` on the bot host. The bot rereads the file as it schedules dispatches and conversations; a currently scheduled delay finishes before changes take effect. Missing, malformed, or invalid values fall back to the existing defaults (including configured pacing environment values). The JSON file takes precedence over those environment values for valid fields. The idle threshold is checked at the next scheduled dispatch, not continuously. Channel selection remains `/setchannel`; faction filters are not currently supported. Discord rate-limit backoff remains enabled.
+In StalkerWeb, open **Settings**, adjust the timing values, and download `bot_config.json`. Place it beside `bot.py` on the bot host. The bot checks for changes when it schedules dispatches and conversations. A scheduled delay finishes at its original time. Missing, malformed, or invalid values use defaults, including configured pacing environment values. Valid JSON settings take precedence over those environment values. The idle threshold is checked at the next scheduled dispatch. Use `/setchannel` to select the newsfeed channel. [StalkerWeb](https://jareyes86.github.io/stalker-web/)
 
 ### Newsfeed events
 
@@ -181,6 +187,6 @@ Weights are relative and apply once per standard Zone dispatch. `chatter` covers
 
 Set the top-level `"semetsky_chance"` in `bot_config.json` to a number from `0` to `1` to control Yury Semetsky's chance within each death report or obituary. The default is `0.05` (5%). Set it to `0` to disable his special reports. Changes take effect on the next dispatch.
 
-The event sectors load from the South Zone and North Zone sections of `Stalker RP Regions.md`. Edit that file and restart the bot to update the region list. A missing or invalid file uses the built-in list. An optional `data/pda_event_pools.json` can override `sectors`, `callsigns`, `weapons`, `gear`, `medical`, `artifacts` and `parts` with arrays of strings. Include articles or quantities in item names, such as `"a clean AK-74"`. Missing, empty or invalid arrays use the defaults.
+The event sectors load from the South Zone and North Zone sections in [`docs/Stalker RP Regions.md`](docs/Stalker%20RP%20Regions.md). Edit that file and restart the bot to update the region list. Older deployments can still supply the reference at the root when the file in `docs/` is absent. A missing or invalid reference uses the built-in list. An optional `data/pda_event_pools.json` can override `sectors`, `callsigns`, `weapons`, `gear`, `medical`, `artifacts` and `parts` with arrays of strings. Include articles or quantities in item names, such as `"a clean AK-74"`. Missing, empty or invalid arrays use the defaults.
 
 Run `python scripts/validate_newsfeed.py` before pushing to audit active imported strings and event templates and simulate dispatches.

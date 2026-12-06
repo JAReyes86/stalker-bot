@@ -4,10 +4,11 @@ from __future__ import annotations
 import logging
 
 import discord
-from newsfeed import clean_message, FLAVOR
 from discord import app_commands
 
-from factions import faction_style, patch_url, safe_icon_url
+from .factions import faction_style, patch_url, safe_icon_url
+from .newsfeed import FLAVOR
+from .utils import clean_message
 
 
 COLOUR = discord.Colour.from_rgb(76, 95, 58)

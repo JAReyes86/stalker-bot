@@ -4,10 +4,10 @@ The split uses the existing sibling `stalker-bot` and `stalker-web` checkouts. P
 
 ## StalkerBot
 
-- Keep `bot.py`, `bot_config.py`, `factions.py`, `newsfeed.py`, `pacing.py`, `pda.py`, `cogs/`, `requirements.txt`, and `tests/`.
+- Keep `bot.py`, `stalker_bot/`, `cogs/`, `requirements.txt`, and `tests/`.
 - Keep `data/npc_names.json`, `data/pda_chatter.json`, `data/pda_import_report.json`, `assets/patches/`, and `scripts/build_pda_data.py`.
 - Keep the root `README.md`, `CHANGELOG.md` and a suitable `.gitignore`; use the standalone bot overview. The local `.env.example` is ignored and not tracked: add a sanitized example if desired. Create `.env` privately and preserve `data/state.json` on the bot host, never in a public repository.
-- Remove `docs/`, `scripts/extract_item_icons.py`, `scripts/item_icon_aliases.json`, `data/items.json`, and `data/loot_tables.json` from the bot repository after copying and checking them. The last two are legacy tabletop data. Their copies are in the web checkout.
+- Keep bot planning and lore in `docs/`. The old website files, icon extractor, and legacy tabletop data belong to the web checkout.
 
 ## StalkerWeb
 

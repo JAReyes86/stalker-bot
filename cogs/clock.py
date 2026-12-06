@@ -15,20 +15,22 @@ from typing import Any, TYPE_CHECKING
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-import pda
-from newsfeed import Newsfeed, Transmission, clean_message
-from pacing import DISPATCH_DELAY_RANGE
-from bot_config import load_config
+from stalker_bot import ROOT, pda
+from stalker_bot.bot_config import load_config
+from stalker_bot.newsfeed import Newsfeed, Transmission
+from stalker_bot.pacing import DISPATCH_DELAY_RANGE
+from stalker_bot.utils import choose_other, clean_message, read_json, run_serialized
 
 if TYPE_CHECKING:
     from bot import StalkerBot
 
 log = logging.getLogger(__name__)
 
-STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "state.json"
+STATE_PATH = ROOT / "data" / "state.json"
 DEFAULT_STATE: dict[str, Any] = {"day": 1, "hour": 12, "minute": 0, "channel_id": None, "paused": False, "last_activity_at": None}
 
 def idle_window_seconds(value: str) -> float:
+    """Convert the configured idle threshold to seconds."""
     try:
         minutes = float(value)
         if math.isfinite(minutes) and minutes > 0:
@@ -74,7 +76,7 @@ def _valid(raw: Any) -> bool:
 def load_state(path: Path = STATE_PATH) -> dict[str, Any]:
     """Load state; on a missing/corrupt file fall back to Day 1, 12:00 and rewrite it."""
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = read_json(path)
         if _valid(raw):
             return {**DEFAULT_STATE, **raw}
         log.warning("state.json has invalid values; resetting to defaults.")
@@ -125,7 +127,12 @@ def time_phase(hour: int) -> str:
 # Cog
 # ---------------------------------------------------------------------------
 class ClockCog(commands.Cog):
-    def __init__(self, bot: commands.Bot, *, newsfeed: Newsfeed | None = None) -> None:
+    """Own the Zone clock, slash commands, and serialized delivery queue."""
+
+    def __init__(
+        self, bot: commands.Bot, *, newsfeed: Newsfeed | None = None,
+        state: dict[str, Any] | None = None,
+    ) -> None:
         self.bot = bot
         self.newsfeed = newsfeed if newsfeed is not None else Newsfeed()
         self.webhook = None
@@ -135,7 +142,7 @@ class ClockCog(commands.Cog):
                 self.webhook = discord.Webhook.from_url(webhook_url, client=bot)
             except ValueError:
                 log.warning("Invalid PDA_WEBHOOK_URL; using bot channel posting.")
-        self.state = load_state()
+        self.state = load_state() if state is None else state
         self.lock = asyncio.Lock()
         self.dispatch_lock = asyncio.Lock()
         self._pending_rollovers: list[tuple[int, str]] = []
@@ -159,7 +166,9 @@ class ClockCog(commands.Cog):
         return pda.dispatch_embed(speaker=turn.speaker, message=turn.text, faction=turn.faction,
                                   hour=self.state['hour'], minute=self.state['minute'], icon_url=turn.icon_url)
 
-    async def cog_app_command_error(self, interaction, error):
+    async def cog_app_command_error(
+        self, interaction: discord.Interaction, error: app_commands.AppCommandError,
+    ) -> None:
         await pda.command_error(interaction, error)
 
     async def post_dispatch(self, header: str = "PDA // ZONE DISPATCH", *, idle_bump: bool = False) -> bool:
@@ -168,15 +177,18 @@ class ClockCog(commands.Cog):
             # The check shares the conversation lock so a scheduled tick cannot
             # jump an hour between turns or race with a just-completed reply.
             if idle_bump:
+                config = await asyncio.to_thread(load_config, idle_minutes=IDLE_SECONDS / 60)
                 async with self.lock:
                     if self.state["paused"]:
                         return False
-                    if monotonic() - self._last_activity_mono >= load_config(idle_minutes=IDLE_SECONDS / 60)["idle_minutes"] * 60:
+                    if monotonic() - self._last_activity_mono >= config["idle_minutes"] * 60:
                         self._advance_clock(hours=1)
                         self._clock_anchor = monotonic()
-                        save_state(self.state)
+                        await run_serialized(save_state, self.state)
             zone_dispatch = header == "PDA // ZONE DISPATCH"
-            turns = self.newsfeed.dispatch(allow_conversation=zone_dispatch, allow_events=zone_dispatch)
+            turns = await run_serialized(
+                self.newsfeed.dispatch, allow_conversation=zone_dispatch, allow_events=zone_dispatch,
+            )
             for turn in turns:
                 if turn.delay:
                     await asyncio.sleep(turn.delay)
@@ -189,33 +201,33 @@ class ClockCog(commands.Cog):
         previous_day = self.state["day"]
         advance(self.state, hours, minutes=minutes)
         for day in range(previous_day + 1, self.state["day"] + 1):
-            choices = [quote for quote in ROLLOVER_QUOTES if quote != self.state.get("last_rollover_quote")]
-            quote = random.choice(choices)
+            quote = choose_other(ROLLOVER_QUOTES, self.state.get("last_rollover_quote"))
             self.state["last_rollover_quote"] = quote
             self._pending_rollovers.append((day, quote))
 
-    def _sync_minutes(self) -> None:
-        """Called under state lock. Retain sub-minute remainder across quick replies."""
+    def _sync_minutes(self) -> bool:
+        """Advance elapsed minutes under the state lock and report whether state changed."""
         now = monotonic()
         if self.state["paused"]:
             self._clock_anchor = now
-            return
+            return False
         minutes = int(max(0, now - self._clock_anchor) // 60)
         if minutes:
             self._advance_clock(minutes=minutes)
             self._clock_anchor += minutes * 60
-            save_state(self.state)
+        return bool(minutes)
 
     async def _prepare_transmission(self, header: str, transmission: Transmission) -> discord.Embed:
         async with self.lock:
-            self._sync_minutes()
+            if self._sync_minutes():
+                await run_serialized(save_state, self.state)
             return self.build_embed(header, transmission=transmission)
 
     async def _record_activity(self) -> None:
         async with self.lock:
             self._last_activity_mono = monotonic()
             self.state["last_activity_at"] = wall_time()
-            save_state(self.state)
+            await run_serialized(save_state, self.state)
 
     async def _send_with_retry(self, send, header: str, transmission: Transmission | None, *, embed: discord.Embed | None = None, **kwargs) -> None:
         """discord.py handles normal 429s; bound retries for surfaced rate limits."""
@@ -279,7 +291,8 @@ class ClockCog(commands.Cog):
     async def _post_transmission(self, header: str, transmission: Transmission) -> bool:
         """Retry the same turn via the bot channel when webhook delivery fails."""
         async with self.lock:
-            self._sync_minutes()
+            if self._sync_minutes():
+                await run_serialized(save_state, self.state)
         if not await self._flush_rollovers():
             return False
         if self.webhook is not None:
@@ -319,7 +332,7 @@ class ClockCog(commands.Cog):
         # Wait after the preceding conversation completes, including on startup.
         # tasks.loop's usual start-to-start timing could cause immediate catch-up
         # dispatches when a long conversation exceeds the sampled interval.
-        config = load_config(dispatch=DISPATCH_DELAY_RANGE)
+        config = await asyncio.to_thread(load_config, dispatch=DISPATCH_DELAY_RANGE)
         await asyncio.sleep(random.uniform(config["dispatch_min_seconds"], config["dispatch_max_seconds"]))
         if not self.state["paused"]:
             await self.post_dispatch(idle_bump=True)
@@ -346,7 +359,7 @@ class ClockCog(commands.Cog):
     async def setchannel(self, interaction: discord.Interaction, channel: discord.TextChannel) -> None:
         async with self.lock:
             self.state["channel_id"] = channel.id
-            save_state(self.state)
+            await run_serialized(save_state, self.state)
         await pda.send(interaction, pda.embed("ZONE DISPATCH", pda.line("Newsfeed", channel.name),
                                             status="PDA newsfeed channel configured."))
 
@@ -363,7 +376,7 @@ class ClockCog(commands.Cog):
         async with self.lock:
             self.state.update(day=day, hour=hour, minute=minute)
             self._clock_anchor = monotonic()
-            save_state(self.state)
+            await run_serialized(save_state, self.state)
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Zone time", f"{hour:02d}:{minute:02d}") +
                        "\n" + pda.line("Day", day), status="Zone clock set."))
         if post:
@@ -378,7 +391,7 @@ class ClockCog(commands.Cog):
         async with self.lock:
             self._sync_minutes()
             self._advance_clock(hours=hours)
-            save_state(self.state)
+            await run_serialized(save_state, self.state)
         s = self.state
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Zone time", f"{s['hour']:02d}:{s['minute']:02d}") +
                        "\n" + pda.line("Day", s['day']) + "\n" + pda.line("Hours advanced", hours),
@@ -397,7 +410,7 @@ class ClockCog(commands.Cog):
             self._sync_minutes()
             self.state["paused"] = not self.state["paused"]
             self._clock_anchor = monotonic()
-            save_state(self.state)
+            await run_serialized(save_state, self.state)
         async with self.dispatch_lock:
             await self._flush_rollovers()
         await pda.send(interaction, pda.embed("ZONE CLOCK", pda.line("Clock", "PAUSED" if self.state["paused"] else "RUNNING"),
@@ -405,4 +418,5 @@ class ClockCog(commands.Cog):
 
 
 async def setup(bot: StalkerBot) -> None:
-    await bot.add_cog(ClockCog(bot, newsfeed=bot.newsfeed))
+    state = await asyncio.to_thread(load_state)
+    await bot.add_cog(ClockCog(bot, newsfeed=bot.newsfeed, state=state))

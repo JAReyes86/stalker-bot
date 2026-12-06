@@ -1,10 +1,13 @@
 """Central PDA faction labels, accent colours, patch filenames and future emoji tags."""
 from dataclasses import dataclass
+from functools import lru_cache
 import os
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-PATCH_DIRECTORY = Path(__file__).resolve().parent / 'assets' / 'patches'
+from . import ROOT
+
+PATCH_DIRECTORY = ROOT / 'assets' / 'patches'
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,7 @@ ALIASES = {
 
 
 def faction_style(faction: str) -> FactionStyle:
+    """Resolve a faction name or alias to its PDA style."""
     key = faction.strip().lower().replace(' ', '_').replace('-', '_')
     return FACTION_STYLES.get(ALIASES.get(key, key), FACTION_STYLES['other'])
 
@@ -60,6 +64,11 @@ def safe_icon_url(value: str | None) -> str | None:
     return value
 
 
+@lru_cache(maxsize=32)
+def _patch_exists(path: Path) -> bool:
+    return path.is_file()
+
+
 def patch_url(faction: str, base_url: str | None = None) -> str | None:
     """PDA_PATCH_BASE_URL points directly at the publicly hosted patches directory."""
     base = (os.getenv('PDA_PATCH_BASE_URL', '') if base_url is None else base_url).strip().rstrip('/')
@@ -69,6 +78,6 @@ def patch_url(faction: str, base_url: str | None = None) -> str | None:
     if parsed.query or parsed.fragment:
         return None
     filename = faction_style(faction).patch
-    if not filename or Path(filename).name != filename or not (PATCH_DIRECTORY / filename).is_file():
+    if not filename or Path(filename).name != filename or not _patch_exists(PATCH_DIRECTORY / filename):
         return None
     return base + '/' + quote(filename, safe='')

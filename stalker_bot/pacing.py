@@ -7,6 +7,7 @@ log = logging.getLogger(__name__)
 
 
 def delay_window(prefix: str, defaults: tuple[float, float]) -> tuple[float, float]:
+    """Read a paired minimum and maximum from the environment."""
     try:
         low = float(os.getenv(prefix + '_MIN_SECONDS', str(defaults[0])))
         high = float(os.getenv(prefix + '_MAX_SECONDS', str(defaults[1])))

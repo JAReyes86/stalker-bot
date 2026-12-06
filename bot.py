@@ -4,11 +4,14 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from typing import TYPE_CHECKING
 
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
-from newsfeed import Newsfeed
+
+if TYPE_CHECKING:
+    from stalker_bot.newsfeed import Newsfeed
 
 EXTENSIONS = ("cogs.clock",)
 
@@ -16,11 +19,15 @@ log = logging.getLogger("stalker-bot")
 
 
 class StalkerBot(commands.Bot):
+    """Register the bot's extensions in the configured Discord guild."""
+
     def __init__(self, guild_id: int) -> None:
+        from stalker_bot.newsfeed import Newsfeed
+
         # Default intents only: no privileged intents needed for slash commands.
         super().__init__(command_prefix=commands.when_mentioned, intents=discord.Intents.default())
         self.guild_id = guild_id
-        self.newsfeed = Newsfeed()
+        self.newsfeed: Newsfeed = Newsfeed()
 
     async def setup_hook(self) -> None:
         for ext in EXTENSIONS:
@@ -36,6 +43,7 @@ class StalkerBot(commands.Bot):
 
 
 def main() -> None:
+    """Load host settings and run the Discord client."""
     load_dotenv()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     token = os.getenv("DISCORD_TOKEN")

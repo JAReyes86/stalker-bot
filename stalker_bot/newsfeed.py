@@ -1,7 +1,6 @@
 """Select imported PDA chatter, scripted conversations, and generated Zone events."""
 from __future__ import annotations
 
-import json
 import logging
 import random
 import re
@@ -9,12 +8,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from pacing import REPLY_DELAY_RANGE
-from bot_config import load_config
-from newsfeed_events import ANOMALIES, EVENT_POOLS, EVENT_TEMPLATES, LOOT_TEMPLATES, MUTANTS, RIVALS, SEMETSKY_TEMPLATES
+from . import ROOT
+from .bot_config import load_config
+from .newsfeed_events import ANOMALIES, EVENT_POOLS, EVENT_TEMPLATES, LOOT_TEMPLATES, MUTANTS, RIVALS, SEMETSKY_TEMPLATES
+from .pacing import REPLY_DELAY_RANGE
+from .utils import choose_other, clean_message, read_json, render_chatter, render_reply
 
 log = logging.getLogger(__name__)
-ROOT = Path(__file__).resolve().parent
 FACTIONS = (
     "loner", "bandit", "duty", "freedom", "military", "merc",
     "clear_sky", "ecologists", "monolith", "renegade", "sin", "unisg",
@@ -29,17 +29,8 @@ FLAVOR = [
     "Rain moving in. Detectors may misread.",
 ]
 
-def clean_message(text: str) -> str:
-    """Normalize formatting and reject unresolved template markers."""
-    text = re.sub(r'[ \t]+', ' ', text).strip()
-    text = re.sub(r'\s+([,.!?;:])', r'\1', text)
-    text = re.sub(r'([,.!?;:])\1+', r'\1', text)
-    if not text or re.search(r'\$[\w]+|%[\w]+%|\{[^{}]*\}|\$\{|\$\s*$', text):
-        raise ValueError('unresolved or empty message placeholder')
-    return text
-
-
 def load_regions(path: Path) -> tuple[str, ...]:
+    """Read the North and South Zone lists from the lore reference."""
     try:
         text = path.read_text(encoding='utf-8-sig')
         groups = {'South Zone': [], 'North Zone': []}
@@ -69,6 +60,7 @@ def _strings(value: Any) -> bool:
 
 
 def valid_names(data: Any) -> bool:
+    """Check the shared NPC name schema before using imported names."""
     if not isinstance(data, dict) or not isinstance(data.get("factions"), dict):
         return False
     for faction in FACTIONS:
@@ -82,6 +74,7 @@ def valid_names(data: Any) -> bool:
 
 
 def valid_chatter(data: Any) -> bool:
+    """Check the standalone entries and every conversation in a chatter file."""
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list) or not data["entries"]:
         return False
     entries_ok = all(
@@ -106,39 +99,42 @@ def valid_conversation(c: Any) -> bool:
                     and isinstance(t.get("text"), str) and 0 < len(t["text"].strip()) <= 3000 for t in turns))
 
 
-def load_pool(filename: str, validate: Callable[[Any], bool], root: Path = ROOT) -> dict:
+def load_pool(filename: str, validate: Callable[[Any], bool], root: Path = ROOT) -> dict[str, Any]:
     """Load bot data/; absent, corrupt or invalid pools use built-in fallbacks."""
-    for directory in (root / "data",):
-        path = directory / filename
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if validate(data):
-                return data
-            log.warning("Invalid PDA pool: %s", path)
-        except FileNotFoundError:
-            continue
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            log.warning("Could not read PDA pool: %s", path)
+    path = root / "data" / filename
+    try:
+        data = read_json(path)
+        if validate(data):
+            return data
+        log.warning("Invalid PDA pool: %s", path)
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        log.warning("Could not read PDA pool: %s", path)
     log.warning("No valid %s found; using built-in PDA fallback.", filename)
     return {}
 
 
 class Newsfeed:
+    """Keep static pools in memory and plan each dispatch from live settings."""
+
     def __init__(self, root: Path = ROOT) -> None:
         self.config_path = root / "bot_config.json"
         self.names = load_pool("npc_names.json", valid_names, root)
         self.chatter = load_pool("pda_chatter.json", valid_chatter, root)
         self.event_pools = self._load_event_pools(root / "data" / "pda_event_pools.json")
-        self.regions = load_regions(root / 'Stalker RP Regions.md')
+        lore = root / "docs" / "Stalker RP Regions.md"
+        self.regions = load_regions(lore if lore.is_file() else root / lore.name)
         self._last_event_templates: dict[str, str] = {}
         self._last_event_names: set[str] = set()
 
     @staticmethod
-    def _load_event_pools(path: Path) -> dict:
+    def _load_event_pools(path: Path) -> dict[str, tuple[str, ...]]:
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw = read_json(path)
             if isinstance(raw, dict):
-                return raw
+                return {key: tuple(value.strip() for value in pool)
+                        for key, pool in raw.items() if _strings(pool)}
             log.warning("Invalid PDA event pools: %s", path)
         except FileNotFoundError:
             pass
@@ -146,9 +142,8 @@ class Newsfeed:
             log.warning("Could not read PDA event pools: %s", path)
         return {}
 
-    def _event_pool(self, key: str) -> list[str] | tuple[str, ...]:
-        pool = self.event_pools.get(key)
-        return [value.strip() for value in pool] if _strings(pool) else (self.regions if key == 'sectors' else EVENT_POOLS[key])
+    def _event_pool(self, key: str) -> tuple[str, ...]:
+        return self.event_pools.get(key) or (self.regions if key == "sectors" else EVENT_POOLS[key])
 
     def _event_callsign(self, excluded: set[str]) -> str:
         choices = [name for name in self._event_pool("callsigns") if name.casefold() not in excluded]
@@ -174,7 +169,7 @@ class Newsfeed:
                 fallen = "Yury Semetsky" if semetsky else self._event_callsign(self._last_event_names | names)
                 fields["fallen"] = fallen
                 names.add(fallen.casefold())
-        template = random.choice([line for line in templates if line != self._last_event_templates.get(category)])
+        template = choose_other(templates, self._last_event_templates.get(category))
         try:
             if any(not str(value).strip() for value in fields.values()):
                 raise ValueError('empty event field')
@@ -188,6 +183,7 @@ class Newsfeed:
         return transmission
 
     def speaker(self, faction: str) -> str:
+        """Generate a name from a compatible faction subgroup or network fallback."""
         pool = self.names.get("factions", {}).get(faction, {})
         groups = pool.get("groups", {})
         compatible = [g for g in groups.values() if isinstance(g, dict)
@@ -205,7 +201,7 @@ class Newsfeed:
         if not self.chatter:
             return Transmission("Field network", random.choice(FLAVOR), faction="other")
         entry = random.choice(self.chatter["entries"])
-        text = entry['text'].replace('$whats', 'emissions').replace('$what', 'emission')
+        text = render_chatter(entry["text"])
         return Transmission(self.speaker(entry["faction"]), text, faction=entry["faction"],
                             icon_url=entry.get("icon_url"))
 
@@ -214,6 +210,8 @@ class Newsfeed:
         return turn.speaker, turn.text
 
     def dispatch(self, *, allow_conversation: bool = True, allow_events: bool = True) -> list["Transmission"]:
+        if not allow_conversation and not allow_events:
+            return [self.single()]
         config = load_config(self.config_path, reply=REPLY_DELAY_RANGE)
         if allow_events:
             weights = config["newsfeed_weights"]
@@ -250,7 +248,7 @@ class Newsfeed:
         ranks = {role: random.choice(conversation["ranks"]) for role in speakers}
         for index, turn in enumerate(conversation["turns"]):
             name = speakers[turn["speaker"]]
-            text = turn["text"].replace("%speaker_name%", name).replace("%speaker_first_name%", first).replace("%other_first_name%", other)
+            text = render_reply(turn["text"], name, first, other)
             result.append(Transmission(name, text, random.uniform(*reply_delay) if index else 0,
                                        faction, ranks[turn["speaker"]]))
         return result
@@ -258,6 +256,8 @@ class Newsfeed:
 
 @dataclass(frozen=True)
 class Transmission:
+    """One deliverable newsfeed turn, with speaker styling and reply timing."""
+
     speaker: str
     text: str
     # Real seconds before this turn; the clock cog accounts for elapsed time at send.

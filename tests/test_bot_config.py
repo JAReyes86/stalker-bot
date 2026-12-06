@@ -2,9 +2,26 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from bot_config import NEWSFEED_WEIGHTS, load_config
+from unittest.mock import patch
+
+from stalker_bot.bot_config import NEWSFEED_WEIGHTS, load_config
+from stalker_bot.utils import read_json
 
 class ConfigTests(unittest.TestCase):
+    def test_unchanged_json_is_reused_and_atomic_replacement_reloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bot_config.json"
+            path.write_text('{"idle_minutes": 10}', encoding="utf-8")
+            with patch("stalker_bot.bot_config.read_json", wraps=read_json) as read:
+                self.assertEqual(load_config(path)["idle_minutes"], 10)
+                self.assertEqual(load_config(path)["idle_minutes"], 10)
+                read.assert_called_once_with(path)
+                replacement = path.with_suffix(".tmp")
+                replacement.write_text('{"idle_minutes": 20}', encoding="utf-8")
+                replacement.replace(path)
+                self.assertEqual(load_config(path)["idle_minutes"], 20)
+                self.assertEqual(read.call_count, 2)
+
     def test_semetsky_chance_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bot_config.json"

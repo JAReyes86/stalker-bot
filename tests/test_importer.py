@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from scripts.build_pda_data import build, decode, discover, parse_xml, flow_rules
-from newsfeed import Newsfeed, valid_chatter, valid_names
-from pacing import REPLY_DELAY_RANGE
+from stalker_bot.newsfeed import Newsfeed, valid_chatter, valid_names
+from stalker_bot.pacing import REPLY_DELAY_RANGE
 
 
 class ImportTests(unittest.TestCase):
@@ -113,7 +113,7 @@ function DynamicNewsManager:StartGroupConversation()
         for filename, data in [('npc_names.json',names), ('pda_chatter.json',chatter)]:
             (botroot / 'data' / filename).write_text(json.dumps(data), encoding='utf-8')
         feed = Newsfeed(botroot)
-        with patch('newsfeed.random.random', return_value=0):
+        with patch('stalker_bot.newsfeed.random.random', return_value=0):
             for conversation in chatter['conversations']:
                 feed.chatter['conversations'] = [conversation]
                 turns = feed.dispatch(allow_events=False)

@@ -11,9 +11,15 @@ import html
 import json
 from pathlib import Path
 import re
+import sys
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from stalker_bot import ROOT
+from stalker_bot.utils import read_json
+
 FACTIONS = ('loner', 'bandit', 'duty', 'freedom', 'military', 'merc', 'clear_sky',
             'ecologists', 'monolith', 'renegade', 'sin', 'unisg')
 ALIASES = dict(zip(FACTIONS, FACTIONS)) | dict(stalker='loner', dolg='duty', army='military',
@@ -241,7 +247,7 @@ def main() -> None:
     if args.web and not args.no_web:
         write_json(args.web / 'data' / 'npc_names.json', names)
         manifest_path = args.web / 'data-manifest.json'
-        manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+        manifest = read_json(manifest_path) if manifest_path.exists() else {}
         manifest['files'] = sorted((set(manifest.get('files', [])) - {'pda_chatter.json'}) | {'npc_names.json'})
         write_json(manifest_path, manifest)
     print(f"Read {len(report['files'])} files, {report['strings']} strings; generated {len(chatter['entries'])} dispatches, "

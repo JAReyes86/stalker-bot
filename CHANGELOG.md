@@ -13,6 +13,8 @@ Unreleased, then move them into a dated release or milestone when delivered.
 ### Changed
 
 - Split StalkerBot and StalkerWeb into standalone repositories with independent runtime data.
+- Move core bot services into `stalker_bot/` and planning and lore references into `docs/`.
+- Reuse unchanged config reads and keep newsfeed planning and atomic clock saves off the Discord event loop.
 
 ### Added
 

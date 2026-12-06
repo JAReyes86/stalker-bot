@@ -6,11 +6,11 @@ import unittest
 
 from unittest.mock import patch
 import os
-from pacing import delay_window
+from stalker_bot.pacing import delay_window
 
-from bot_config import NEWSFEED_WEIGHTS
-from newsfeed import FACTIONS, FLAVOR, Newsfeed, clean_message, load_pool, load_regions, valid_chatter, valid_names
-from newsfeed_events import EVENT_POOLS, LOOT_TEMPLATES
+from stalker_bot.bot_config import NEWSFEED_WEIGHTS
+from stalker_bot.newsfeed import FACTIONS, FLAVOR, Newsfeed, clean_message, load_pool, load_regions, valid_chatter, valid_names
+from stalker_bot.newsfeed_events import EVENT_POOLS, LOOT_TEMPLATES
 
 
 class PoolTests(unittest.TestCase):
@@ -33,6 +33,10 @@ class PoolTests(unittest.TestCase):
         path.write_text('## South Zone\n- Cordon\n## North Zone\n- Radar\n', encoding='utf-8')
         self.assertEqual(load_regions(path), ('Cordon', 'Radar'))
         self.assertEqual(Newsfeed(self.root)._event_pool('sectors'), ('Cordon', 'Radar'))
+        lore = self.root / "docs" / path.name
+        lore.parent.mkdir()
+        lore.write_text("## South Zone\n- Swamps\n## North Zone\n- Pripyat\n", encoding="utf-8")
+        self.assertEqual(Newsfeed(self.root)._event_pool("sectors"), ("Swamps", "Pripyat"))
         path.write_text('## South Zone\n- Cordon\n', encoding='utf-8')
         self.assertEqual(load_regions(path), EVENT_POOLS['sectors'])
 
@@ -100,7 +104,7 @@ class PoolTests(unittest.TestCase):
         for category in ("fights", "death_reports", "obituaries", "loot_found"):
             with self.subTest(category=category):
                 self.write("", "bot_config.json", {"newsfeed_weights": {**disabled, category: 1e308}, "semetsky_chance": 0})
-                with patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
+                with patch("stalker_bot.newsfeed.random.choice", side_effect=lambda values: values[0]):
                     first, = feed.dispatch()
                     first_template = feed._last_event_templates[category]
                     second, = feed.dispatch()
@@ -125,7 +129,7 @@ class PoolTests(unittest.TestCase):
                 def choose(values):
                     return kind if values == tuple(LOOT_TEMPLATES) else values[0]
 
-                with patch("newsfeed.random.choice", side_effect=choose):
+                with patch("stalker_bot.newsfeed.random.choice", side_effect=choose):
                     first, = feed.dispatch()
                     second, = feed.dispatch()
                 for turn in (first, second):
@@ -141,7 +145,7 @@ class PoolTests(unittest.TestCase):
         weights = {key: key == "death_reports" for key in NEWSFEED_WEIGHTS}
         self.write("", "bot_config.json", {"newsfeed_weights": weights, "semetsky_chance": 0})
         feed = Newsfeed(self.root)
-        with patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
+        with patch("stalker_bot.newsfeed.random.choice", side_effect=lambda values: values[0]):
             first, = feed.dispatch()
             second, = feed.dispatch()
         self.assertEqual(first.speaker, "Sender")
@@ -183,9 +187,9 @@ class PacingTests(unittest.TestCase):
                 "turns":[{"speaker":0,"text":"Hello"},{"speaker":1,"text":"Reply"},{"speaker":0,"text":"Copy"}]}
             feed.chatter = {"entries":[],"conversations":[conversation]}
             for delay in (2,4):
-                with patch("newsfeed.REPLY_DELAY_RANGE",(2,4)), \
-                     patch("newsfeed.random.random",return_value=0), \
-                     patch("newsfeed.random.uniform",return_value=delay) as sample:
+                with patch("stalker_bot.newsfeed.REPLY_DELAY_RANGE",(2,4)), \
+                     patch("stalker_bot.newsfeed.random.random",return_value=0), \
+                     patch("stalker_bot.newsfeed.random.uniform",return_value=delay) as sample:
                     turns = feed.dispatch(allow_events=False)
                 self.assertEqual([t.delay for t in turns],[0,delay,delay])
                 self.assertEqual(sample.call_args_list,[unittest.mock.call(2,4)]*2)

@@ -12,9 +12,9 @@ from unittest.mock import AsyncMock, Mock, patch
 import discord
 
 from bot import StalkerBot
-from bot_config import NEWSFEED_WEIGHTS
+from stalker_bot.bot_config import NEWSFEED_WEIGHTS
 from cogs.clock import ClockCog, DEFAULT_STATE, ROLLOVER_QUOTES, advance, load_state, save_state, time_phase, idle_window_seconds
-from newsfeed import Newsfeed
+from stalker_bot.newsfeed import Newsfeed, Transmission
 
 
 class StateTests(unittest.TestCase):
@@ -106,7 +106,7 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
                  patch.dict("os.environ", {"PDA_WEBHOOK_URL": ""}), patch("cogs.clock.save_state"), \
                  patch("cogs.clock.monotonic", return_value=100), \
                  patch("cogs.clock.asyncio.sleep", new_callable=AsyncMock) as sleep, \
-                 patch("newsfeed.random.choice", side_effect=lambda values: values[0]):
+                 patch("stalker_bot.newsfeed.random.choice", side_effect=lambda values: values[0]):
                 cog = ClockCog(bot, newsfeed=feed)
                 for category, expected in (("fights", "Heavy shooting"), ("death_reports", "Confirmed dead"),
                                            ("obituaries", "We were drinking"), ("loot_found", "off a body")):
@@ -165,7 +165,7 @@ class DaemonTests(unittest.IsolatedAsyncioTestCase):
         with patch("cogs.clock.load_state", return_value=state), patch.dict("os.environ", {"PDA_WEBHOOK_URL": ""}), patch("cogs.clock.save_state"):
             cog = ClockCog(bot)
             cog._last_activity_mono -= 10000
-            cog.newsfeed.dispatch = Mock(return_value=[__import__("newsfeed").Transmission("Stalker", "Hello")])
+            cog.newsfeed.dispatch = Mock(return_value=[Transmission("Stalker", "Hello")])
             self.assertTrue(await cog.post_dispatch(idle_bump=True))
         self.assertEqual((state["day"], state["hour"], state["minute"]), (2, 0, 55))
         self.assertTrue(channel.send.await_args_list[0].kwargs["embed"].description.endswith("\n\nDay 2."))

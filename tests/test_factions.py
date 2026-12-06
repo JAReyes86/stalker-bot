@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import pda
-from factions import FACTION_STYLES, PATCH_DIRECTORY, faction_style, patch_url
-from newsfeed import Newsfeed
+from stalker_bot import pda
+from stalker_bot.factions import FACTION_STYLES, PATCH_DIRECTORY, faction_style, patch_url
+from stalker_bot.newsfeed import Newsfeed
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,7 +48,7 @@ class FactionPatchTests(unittest.TestCase):
                     'https://example.test/p#x', 'https://example.test/a b', 'https://[broken',
                     'https://example.test:invalid/p']:
             self.assertIsNone(patch_url('loner', url))
-        with tempfile.TemporaryDirectory() as directory, patch('factions.PATCH_DIRECTORY', Path(directory)):
+        with tempfile.TemporaryDirectory() as directory, patch('stalker_bot.factions.PATCH_DIRECTORY', Path(directory)):
             self.assertIsNone(patch_url('loner', 'https://example.test/p'))
         self.assertIsNone(patch_url('unknown', 'https://example.test/p'))
 

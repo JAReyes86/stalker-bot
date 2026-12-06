@@ -1,26 +1,61 @@
 """Read optional pacing and newsfeed settings without interrupting the bot."""
-import json
 import logging
 import math
+from functools import lru_cache
 from pathlib import Path
+from typing import Any, TypedDict
+
+from . import ROOT
+from .utils import read_json
 
 log = logging.getLogger(__name__)
-CONFIG_PATH = Path(__file__).resolve().parent / "bot_config.json"
+CONFIG_PATH = ROOT / "bot_config.json"
 NEWSFEED_WEIGHTS = {"chatter": 74, "fights": 12, "death_reports": 3, "obituaries": 1, "loot_found": 10}
 
 
-def load_config(path=CONFIG_PATH, *, dispatch=(10.0, 300.0), reply=(2.0, 4.0), idle_minutes=10.0):
-    defaults = {"dispatch_min_seconds": dispatch[0], "dispatch_max_seconds": dispatch[1],
+class BotConfig(TypedDict):
+    """Validated live settings, with defaults resolved for the caller."""
+
+    dispatch_min_seconds: float
+    dispatch_max_seconds: float
+    reply_min_seconds: float
+    reply_max_seconds: float
+    idle_minutes: float
+    newsfeed_weights: dict[str, float]
+    semetsky_chance: float
+
+
+@lru_cache(maxsize=16)
+def _read_config(path: Path, revision: tuple[int, ...]) -> dict[str, Any]:
+    # The revision is part of the cache key so edits and atomic replacements reload.
+    try:
+        raw = read_json(path)
+        if isinstance(raw, dict):
+            return raw
+        raise ValueError("expected an object")
+    except ValueError as exc:
+        log.warning("Cannot read bot config; using defaults: %s", exc)
+        return {}
+
+
+def load_config(
+    path: str | Path = CONFIG_PATH, *,
+    dispatch: tuple[float, float] = (10.0, 300.0),
+    reply: tuple[float, float] = (2.0, 4.0),
+    idle_minutes: float = 10.0,
+) -> BotConfig:
+    """Apply live JSON overrides, reusing the parsed file until it changes."""
+    defaults: BotConfig = {"dispatch_min_seconds": dispatch[0], "dispatch_max_seconds": dispatch[1],
                 "reply_min_seconds": reply[0], "reply_max_seconds": reply[1],
                 "idle_minutes": idle_minutes, "newsfeed_weights": NEWSFEED_WEIGHTS.copy(),
                 "semetsky_chance": 0.05}
     try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            raise ValueError("expected an object")
+        path = Path(path).absolute()
+        stat = path.stat()
+        raw = _read_config(path, (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
     except FileNotFoundError:
         return defaults
-    except (OSError, UnicodeDecodeError, ValueError) as exc:
+    except OSError as exc:
         log.warning("Cannot read bot config; using defaults: %s", exc)
         return defaults
     result = defaults.copy()
@@ -50,7 +85,7 @@ def load_config(path=CONFIG_PATH, *, dispatch=(10.0, 300.0), reply=(2.0, 4.0), i
     return result
 
 
-def _load_newsfeed_weights(raw):
+def _load_newsfeed_weights(raw: object) -> dict[str, float]:
     weights = NEWSFEED_WEIGHTS.copy()
     if not isinstance(raw, dict):
         log.warning("Invalid newsfeed_weights object; using defaults.")
