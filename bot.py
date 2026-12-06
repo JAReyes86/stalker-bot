@@ -44,7 +44,7 @@ class StalkerBot(commands.Bot):
     async def start_trader_api(self) -> None:
         from stalker_bot.trader_api import TraderStore, create_app
 
-        port = int(os.getenv("TRADER_API_PORT") or os.getenv("PORT") or "8080")
+        port = int(os.getenv("TRADER_API_PORT") or os.getenv("PORT") or "15160")
         runner = web.AppRunner(create_app(TraderStore(), os.getenv("TRADER_GM_KEY")))
         await runner.setup()
         try:

@@ -59,8 +59,8 @@ class TraderStore:
                 os.unlink(name)
 
     async def update(self, payload):
-        if not isinstance(payload, dict) or set(payload) - {'traders', 'revision'}:
-            raise ValueError('Expected traders and optional revision')
+        if not isinstance(payload, dict) or set(payload) - {'traders', 'revision', 'updated_at'}:
+            raise ValueError('Expected traders and optional revision and updated_at')
         traders = payload.get('traders')
         if not isinstance(traders, dict) or not traders:
             raise ValueError('traders must be a non-empty object')
